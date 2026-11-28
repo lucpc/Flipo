@@ -211,7 +211,7 @@ void main() {
     expect(requisicoes.where((r) => r.method == 'POST'), isEmpty);
   });
 
-  testWidgets('a quantidade vai de 1 a 20', (tester) async {
+  testWidgets('a quantidade vai de 1 a 40', (tester) async {
     await abrirGerarIa(tester, {});
 
     await tocarVezes(tester, 'Menos cartões', 9);
@@ -219,8 +219,8 @@ void main() {
     expect(iconeHabilitado(tester, 'Menos cartões'), isFalse);
     expect(iconeHabilitado(tester, 'Mais cartões'), isTrue);
 
-    await tocarVezes(tester, 'Mais cartões', 19);
-    expect(quantidade(tester), '20');
+    await tocarVezes(tester, 'Mais cartões', 39);
+    expect(quantidade(tester), '40');
     expect(iconeHabilitado(tester, 'Mais cartões'), isFalse);
     expect(iconeHabilitado(tester, 'Menos cartões'), isTrue);
   });

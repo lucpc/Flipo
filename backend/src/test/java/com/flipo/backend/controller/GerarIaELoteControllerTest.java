@@ -178,7 +178,7 @@ class GerarIaELoteControllerTest {
 				"{\"texto\": \"   \"}",
 				"{\"texto\": \"" + textoLongoDemais + "\"}",
 				"{\"texto\": \"ok\", \"quantidade\": 0}",
-				"{\"texto\": \"ok\", \"quantidade\": 21}",
+				"{\"texto\": \"ok\", \"quantidade\": 41}",
 				"{\"texto\": \"ok\", \"nivel\": \"dificil\"}",
 				"{\"texto\": \"ok\", \"nivel\": \"DEFINICAO\"}",
 				"{\"texto\": ")) {
@@ -194,16 +194,16 @@ class GerarIaELoteControllerTest {
 	}
 
 	@Test
-	void gerarIaNosLimitesAceitaQuantidadeUmEVinteETextoNoTamanhoMaximo() throws Exception {
+	void gerarIaNosLimitesAceitaQuantidadeUmEQuarentaETextoNoTamanhoMaximo() throws Exception {
 		String token = registrarEObterToken();
 		String materiaId = criarMateria(token);
 
 		gerarIa(token, materiaId, Map.of("texto", "a".repeat(20_000), "quantidade", 1))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(1));
-		gerarIa(token, materiaId, Map.of("texto", "ok", "quantidade", 20))
+		gerarIa(token, materiaId, Map.of("texto", "ok", "quantidade", 40))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(20));
+				.andExpect(jsonPath("$.length()").value(40));
 	}
 
 	@Test
@@ -294,7 +294,7 @@ class GerarIaELoteControllerTest {
 	void loteComListaVaziaAusenteComItemNuloOuAcimaDoMaximoDevolve400() throws Exception {
 		String token = registrarEObterToken();
 		String materiaId = criarMateria(token);
-		String vinteEUm = objectMapper.writeValueAsString(Map.of("cartoes", IntStream.rangeClosed(1, 21)
+		String quarentaEUm = objectMapper.writeValueAsString(Map.of("cartoes", IntStream.rangeClosed(1, 41)
 				.mapToObj(i -> Map.of("pergunta", "P" + i, "resposta", "R" + i))
 				.toList()));
 
@@ -303,7 +303,7 @@ class GerarIaELoteControllerTest {
 				"{}",
 				"{\"cartoes\": [null]}",
 				"{\"cartoes\": [{\"pergunta\": \"P1\"}]}",
-				vinteEUm)) {
+				quarentaEUm)) {
 			mockMvc.perform(post("/api/materias/" + materiaId + "/cartoes/lote")
 					.header("Authorization", "Bearer " + token)
 					.contentType(MediaType.APPLICATION_JSON)
@@ -315,17 +315,17 @@ class GerarIaELoteControllerTest {
 	}
 
 	@Test
-	void loteNoLimiteGravaVinteCartoes() throws Exception {
+	void loteNoLimiteGravaQuarentaCartoes() throws Exception {
 		String token = registrarEObterToken();
 		String materiaId = criarMateria(token);
 
-		lote(token, materiaId, IntStream.rangeClosed(1, 20)
+		lote(token, materiaId, IntStream.rangeClosed(1, 40)
 				.mapToObj(i -> Map.<String, Object>of("pergunta", "P" + i, "resposta", "R" + i))
 				.toList())
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.length()").value(20));
+				.andExpect(jsonPath("$.length()").value(40));
 
-		assertThat(cartoesNoBanco(materiaId)).hasSize(20);
+		assertThat(cartoesNoBanco(materiaId)).hasSize(40);
 	}
 
 	/**

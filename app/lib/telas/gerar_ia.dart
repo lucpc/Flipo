@@ -18,7 +18,7 @@ const limiteDoTexto = 20000;
 const tamanhoMaximoDoPdf = 10 * 1024 * 1024;
 
 const _quantidadeMinima = 1;
-const _quantidadeMaxima = 20;
+const _quantidadeMaxima = 40;
 
 /// Um PDF escolhido pelo usuário: o nome, o tamanho em bytes (null se o sistema não informou) e
 /// como ler o conteúdo. O conteúdo só é lido depois de conferido o tamanho.
