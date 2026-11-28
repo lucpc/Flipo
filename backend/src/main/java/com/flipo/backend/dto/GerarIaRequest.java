@@ -26,7 +26,7 @@ public record GerarIaRequest(
 		NivelCartao nivel) {
 
 	public static final int QUANTIDADE_PADRAO = 10;
-	public static final int QUANTIDADE_MAXIMA = 20;
+	public static final int QUANTIDADE_MAXIMA = 40;
 	public static final int TEXTO_TAMANHO_MAXIMO = 20_000;
 
 	public GerarIaRequest {

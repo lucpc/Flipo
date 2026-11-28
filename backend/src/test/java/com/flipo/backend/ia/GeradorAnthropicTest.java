@@ -146,6 +146,28 @@ class GeradorAnthropicTest {
 		assertThat(textoDe(recebida.get().corpo().get("system"))).isEqualTo(GeradorAnthropic.INSTRUCOES);
 	}
 
+	/** As regras do prompt conceitual decididas no experimento da #72, não o texto inteiro. */
+	@Test
+	void instrucoesPedemCartoesConceituaisEmPortuguesAteAQuantidadeSemCitarOMaterial() {
+		assertThat(GeradorAnthropic.INSTRUCOES)
+				.contains("Cada cartão testa um conceito ou um raciocínio")
+				.contains("Não faça cartões sobre detalhes isolados")
+				.contains("Gere no máximo a quantidade de cartões pedida")
+				.doesNotContain("Gere exatamente")
+				.contains("Não mencione \"o material\"")
+				.contains("Escreva os cartões em português do Brasil, mesmo que o material esteja em outro idioma")
+				.doesNotContain("mesmo idioma do material");
+	}
+
+	@Test
+	void nivelDefinicaoPedePerguntasSobreOQueSaoOsConceitos() {
+		String mensagem = GeradorAnthropic.mensagemDoUsuario(TEXTO, 5, NivelCartao.DEFINICAO);
+
+		assertThat(mensagem)
+				.contains("Nível dos cartões: definição — perguntas sobre o que são os conceitos do material")
+				.doesNotContain("fatos diretos");
+	}
+
 	@Test
 	void recusaDoModeloLancaExcecao() {
 		responderComTexto("refusal", "{\"cartoes\": [{\"pergunta\": \"P\", \"resposta\": \"R\"}]}");

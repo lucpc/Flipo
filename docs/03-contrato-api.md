@@ -95,16 +95,19 @@ Body: { "texto": "...", "quantidade": 10, "nivel": "definicao" }
 // (abaixo), e o usuário revisa e corta esse texto no campo antes de gerar.
 // texto: obrigatório, não pode ser em branco, no máximo 20 000 caracteres (contados como
 // unidades UTF-16, como o String.length() do Java: um emoji conta 2).
-// quantidade: opcional, inteiro de 1 a 20, padrão 10. nivel: opcional, "definicao" (definição
+// quantidade: opcional, inteiro de 1 a 40, padrão 10. nivel: opcional, "definicao" (definição
 // simples, padrão) ou "aplicacao" (aplicação/raciocínio).
 // A validação vale para o valor já convertido do JSON: texto em branco ou longo demais,
-// quantidade fora de 1 a 20 e nivel com outro texto → 400. A conversão do JSON é tolerante com
+// quantidade fora de 1 a 40 e nivel com outro texto → 400. A conversão do JSON é tolerante com
 // formas não canônicas (ex: "quantidade": "5" ou 1.9, "nivel": 1), que podem ser aceitas
 // convertidas em vez de dar 400. O app manda sempre a forma canônica: número inteiro e
 // "definicao"/"aplicacao".
 200 → [{ "pergunta", "resposta" }]
 // não persiste nada — apenas sugestões para a tela de revisão. Pode vir com menos sugestões que
-// o pedido, nunca com mais.
+// o pedido, nunca com mais: o gerador faz menos cartões quando o texto não tem conceitos para
+// tantos (no experimento da #72, 60 pedidos de um texto de ~1.500 caracteres renderam 6). O
+// máximo de 40 vem do mesmo experimento: com 60, a geração de aplicação de um texto longo chegou
+// a 57 s, perto do timeout de 60 s.
 404 → matéria inexistente ou de outro usuário
 502 → { "mensagem" } o gerador falhou ou devolveu sugestões inutilizáveis (lista vazia, pergunta
 //     ou resposta em branco). Mensagem genérica, sem detalhe do provedor; dá para tentar de novo.
@@ -112,7 +115,7 @@ Body: { "texto": "...", "quantidade": 10, "nivel": "definicao" }
 
 POST /api/materias/{materiaId}/cartoes/lote
 Body: { "cartoes": [{ "pergunta", "resposta" }] }
-// os cartões que o usuário aceitou/editou na tela de revisão: de 1 a 20 (o máximo de um
+// os cartões que o usuário aceitou/editou na tela de revisão: de 1 a 40 (o máximo de um
 // gerar-ia), cada um com a mesma validação do POST .../cartoes. Fora disso → 400.
 201 → [{ "id", "pergunta", "resposta", "origem": "ia", "arquivado": false }]
 // na mesma ordem do body
