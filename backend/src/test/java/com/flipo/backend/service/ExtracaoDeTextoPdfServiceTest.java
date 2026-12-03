@@ -45,7 +45,8 @@ class ExtracaoDeTextoPdfServiceTest {
 	private static final String FILHO = ProcessoDeExtracaoPdf.class.getName();
 
 	private final ExtracaoDeTextoPdfService service =
-			new ExtracaoDeTextoPdfService(ExtracaoDeTextoPdfService.HEAP_PADRAO, Duration.ofSeconds(15), 2);
+			new ExtracaoDeTextoPdfService(Duration.ofSeconds(10), ExtracaoDeTextoPdfService.HEAP_PADRAO,
+					Duration.ofSeconds(15), 2);
 
 	private static MockMultipartFile arquivo(byte[] conteudo) {
 		return new MockMultipartFile("arquivo", "apostila.pdf", "application/pdf", conteudo);
@@ -568,21 +569,47 @@ class ExtracaoDeTextoPdfServiceTest {
 	@ParameterizedTest
 	@ValueSource(strings = {"256m -Dx=y", "256", "256k", "0m"})
 	void heapInvalidoNaConfiguracaoImpedeASubida(String heap) {
-		assertThatThrownBy(() -> new ExtracaoDeTextoPdfService(heap, Duration.ofSeconds(15), 2))
+		assertThatThrownBy(() -> new ExtracaoDeTextoPdfService(Duration.ofSeconds(10), heap, Duration.ofSeconds(15), 2))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
 
-	/** O prazo do processo precisa cobrir os 10 s da extração mais 2 s, senão o truncado parcial some. */
+	/** O prazo do processo precisa cobrir o prazo da extração mais 2 s, senão o truncado parcial some. */
 	@Test
 	void prazoDoProcessoCurtoDemaisImpedeASubida() {
-		assertThatThrownBy(() -> new ExtracaoDeTextoPdfService("256m", Duration.ofSeconds(11), 2))
+		assertThatThrownBy(() -> new ExtracaoDeTextoPdfService(Duration.ofSeconds(10), "256m", Duration.ofSeconds(11), 2))
 				.isInstanceOf(IllegalArgumentException.class);
-		assertThat(new ExtracaoDeTextoPdfService("256m", Duration.ofSeconds(12), 2)).isNotNull();
+		assertThat(new ExtracaoDeTextoPdfService(Duration.ofSeconds(10), "256m", Duration.ofSeconds(12), 2)).isNotNull();
+	}
+
+	/** Com o prazo da extração aumentado, a folga de 2 s conta a partir dele, não dos 10 s padrão. */
+	@Test
+	void prazoDoProcessoCurtoParaOPrazoDaExtracaoConfiguradoImpedeASubida() {
+		assertThatThrownBy(() -> new ExtracaoDeTextoPdfService(Duration.ofSeconds(40), "256m", Duration.ofSeconds(41), 2))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("flipo.pdf.processo.prazo")
+				.hasMessageContaining("flipo.pdf.extracao.prazo");
+		assertThat(new ExtracaoDeTextoPdfService(Duration.ofSeconds(40), "256m", Duration.ofSeconds(42), 2)).isNotNull();
+	}
+
+	@Test
+	void prazoDaExtracaoConfiguradoVaiParaOProcessoFilho() {
+		ExtracaoDeTextoPdfService comPrazoMaior =
+				new ExtracaoDeTextoPdfService(Duration.ofSeconds(40), "256m", Duration.ofSeconds(45), 2);
+
+		assertThat(comPrazoMaior.construtorDoProcesso().command()).last().isEqualTo("40000");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"PT0S", "PT-1S"})
+	void prazoDaExtracaoSemTempoImpedeASubida(String prazo) {
+		assertThatThrownBy(() -> new ExtracaoDeTextoPdfService(Duration.parse(prazo), "256m", Duration.ofSeconds(15), 2))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("flipo.pdf.extracao.prazo");
 	}
 
 	@Test
 	void semVagasNaConfiguracaoImpedeASubida() {
-		assertThatThrownBy(() -> new ExtracaoDeTextoPdfService("256m", Duration.ofSeconds(15), 0))
+		assertThatThrownBy(() -> new ExtracaoDeTextoPdfService(Duration.ofSeconds(10), "256m", Duration.ofSeconds(15), 0))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
 }

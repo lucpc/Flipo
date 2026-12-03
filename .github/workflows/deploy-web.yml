@@ -1,0 +1,68 @@
+# Publica o build web do app no GitHub Pages (https://lucpc.github.io/Flipo/).
+# O endereço do backend vem da variável de repositório API_URL (Settings > Secrets and
+# variables > Actions > Variables), por exemplo https://flipo-api.onrender.com.
+# Pré-requisito: Settings > Pages > Source = GitHub Actions.
+
+name: Deploy web
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'app/**'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-web
+  # Um deploy em andamento termina; o seguinte espera.
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Check API_URL
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: test -n "$API_URL" || { echo "Defina a variável de repositório API_URL."; exit 1; }
+        working-directory: .
+
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.2
+          cache: true
+
+      - name: flutter build web
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          flutter pub get
+          flutter build web --release --base-href /Flipo/ --dart-define=API_URL="$API_URL"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
