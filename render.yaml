@@ -1,0 +1,35 @@
+# Blueprint do Render para o backend (docs/04-arquitetura-tecnica.md, "Deploy").
+# No painel do Render: New > Blueprint, apontando para este repositório.
+# Os valores com sync: false são pedidos na criação e nunca ficam no repositório.
+
+services:
+  - type: web
+    name: flipo-api
+    runtime: docker
+    plan: free
+    branch: main
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    envVars:
+      # Postgres do Neon: jdbc:postgresql://<host>/<banco>?sslmode=require
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # Origem exata do app web no GitHub Pages, nunca um curinga.
+      - key: CORS_ALLOWED_ORIGIN_PATTERNS
+        value: https://lucpc.github.io
+      # O plano gratuito tem 512 MB: heap do backend fixo e uma extração de PDF por vez,
+      # com heap menor no processo filho (medido: ~315 MB no total com um PDF de 32 páginas).
+      - key: JAVA_HEAP
+        value: 256m
+      - key: FLIPO_PDF_VAGAS
+        value: "1"
+      - key: FLIPO_PDF_PROCESSO_HEAP
+        value: 128m

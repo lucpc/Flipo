@@ -9,10 +9,10 @@
 | Autenticação | Spring Security + JWT | Protege endpoints; escopa dados por usuário via token |
 | Validação | Bean Validation (`@NotBlank`, `@Size`, etc.) nos DTOs | |
 | Banco de dados | PostgreSQL | Relacional, modela bem `Usuario → Materia → Cartao` |
-| Hospedagem do banco | Neon ou Railway (Postgres gerenciado) | Free tier, sem manter servidor |
+| Hospedagem do banco | Neon (Postgres gerenciado) | Free tier, sem manter servidor e sem prazo de validade |
 | App (frontend) | Flutter (Dart), um único código para Android, iOS e web | Publicar nas lojas de aplicativos atrai mais usuários; um código só evita implementar cada tela duas vezes |
-| Deploy backend | Render ou Railway (Docker) | Deploy direto do GitHub |
-| Distribuição do app | Google Play e App Store; versão web (build web do Flutter) em Vercel ou Netlify | O build e a publicação para iOS exigem macOS — feitos em CI na nuvem (runner macOS do GitHub Actions ou Codemagic), já que o desenvolvimento é em Linux |
+| Deploy backend | Render (Docker, `render.yaml`) | Deploy direto do GitHub; o plano gratuito dorme sem uso e leva cerca de 1 min para acordar |
+| Distribuição do app | Google Play e App Store; versão web (build web do Flutter) no GitHub Pages (`deploy-web.yml`), em https://lucpc.github.io/Flipo/ | O build e a publicação para iOS exigem macOS — feitos em CI na nuvem (runner macOS do GitHub Actions ou Codemagic), já que o desenvolvimento é em Linux |
 | Testes do app | `flutter test` (testes de widget) | Priorizar a lógica de interação: sessão de estudo, Arquivo, tela de revisão |
 | Testes backend | JUnit 5 + Mockito | Priorizar testes da camada de serviço (regras de arquivar/gerar-ia) |
 | Migrations | Flyway | Versionadas, em vez de `ddl-auto: update` em produção |
@@ -145,7 +145,16 @@ backend mais vagas × (heap do filho + 60 MB): com os padrões, até ~640 MB só
 plano menor, reduzir as vagas ou o heap do filho, e fixar o heap do backend (`-Xmx`), que sem isso a
 JVM calcula pela RAM da máquina.
 
-**Deploy (Render/Railway, Docker; ainda sem Dockerfile):** a imagem precisa de uma JRE completa,
+**Deploy (Render, `backend/Dockerfile`):** a imagem precisa de uma JRE completa,
 com o `java` em `bin/`, porque o backend abre o filho com ele. Funciona com o jar executável e com o
 jar extraído (`java -Djarmode=tools -jar backend.jar extract`, o layout recomendado para Docker),
-que parte mais rápido.
+que parte mais rápido. O `Dockerfile` usa o jar extraído. No plano gratuito do Render (512 MB), o
+`render.yaml` fixa o heap do backend em 256 MB e deixa uma vaga de extração com heap de 128 MB no
+filho: medido com limite de 512 MB, o contêiner ficou em ~315 MB extraindo um PDF de 32 páginas.
+
+Variáveis do serviço no Render: `SPRING_DATASOURCE_URL` (`jdbc:postgresql://<host>/<banco>?sslmode=require`),
+`SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `ANTHROPIC_API_KEY` e `JWT_SECRET` (gerado
+pelo Render), além de `CORS_ALLOWED_ORIGIN_PATTERNS=https://lucpc.github.io`. O build web lê o endereço
+do backend da variável de repositório `API_URL` do GitHub. O backend não limita o uso da IA por
+usuário (Épico 7): com a chave do servidor exposta num endereço público, o limite de gastos fica no
+console da Anthropic.
