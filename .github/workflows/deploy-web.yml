@@ -1,6 +1,7 @@
 # Publica o build web do app no GitHub Pages (https://lucpc.github.io/Flipo/).
 # O endereço do backend vem da variável de repositório API_URL (Settings > Secrets and
 # variables > Actions > Variables), por exemplo https://flipo-api.onrender.com.
+# Pré-requisito: Settings > Pages > Source = GitHub Actions.
 
 name: Deploy web
 
@@ -15,7 +16,8 @@ on:
 
 concurrency:
   group: deploy-web
-  cancel-in-progress: true
+  # Um deploy em andamento termina; o seguinte espera.
+  cancel-in-progress: false
 
 jobs:
   build:

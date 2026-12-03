@@ -10,6 +10,10 @@ services:
     # Mesma região do banco no Neon (AWS us-east-1).
     region: virginia
     branch: main
+    # Só o backend redeploya o serviço; mudanças no app ou na documentação, não.
+    buildFilter:
+      paths:
+        - backend/**
     dockerContext: ./backend
     dockerfilePath: ./backend/Dockerfile
     envVars:
@@ -35,3 +39,9 @@ services:
         value: "1"
       - key: FLIPO_PDF_PROCESSO_HEAP
         value: 128m
+      # Com 0,1 de CPU, a extração e a partida do processo filho levam muito mais que na máquina
+      # local (medido: ~15 s para um PDF de 13 páginas): prazos maiores, para o texto não vir cortado.
+      - key: FLIPO_PDF_EXTRACAO_PRAZO
+        value: 45s
+      - key: FLIPO_PDF_PROCESSO_PRAZO
+        value: 60s

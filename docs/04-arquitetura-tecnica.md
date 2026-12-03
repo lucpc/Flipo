@@ -133,7 +133,8 @@ recusado como pesado demais.
 | Propriedade | Padrão | Efeito |
 |---|---|---|
 | `flipo.pdf.processo.heap` | `256m` | Heap máximo do filho. Passou dele, o filho sai e o PDF é recusado como pesado demais |
-| `flipo.pdf.processo.prazo` | `15s` | Tempo máximo do filho (partida, 10 s de extração e folga). Passou dele, é encerrado à força |
+| `flipo.pdf.extracao.prazo` | `10s` | Tempo máximo da extração dentro do filho. Passou dele, volta o texto lido até ali, marcado como truncado |
+| `flipo.pdf.processo.prazo` | `15s` | Tempo máximo do filho (partida, extração e folga); precisa ser pelo menos o prazo da extração mais 2 s. Passou dele, é encerrado à força |
 | `flipo.pdf.vagas` | `2` | Filhos ao mesmo tempo. Quem espera mais de 15 s por uma vaga recebe 503 |
 
 **Custo:** cada PDF paga a partida de uma JVM, uns 0,4 s com o jar extraído e 0,6 s com o jar
@@ -151,10 +152,14 @@ jar extraído (`java -Djarmode=tools -jar backend.jar extract`, o layout recomen
 que parte mais rápido. O `Dockerfile` usa o jar extraído. No plano gratuito do Render (512 MB), o
 `render.yaml` fixa o heap do backend em 256 MB e deixa uma vaga de extração com heap de 128 MB no
 filho: medido com limite de 512 MB, o contêiner ficou em ~315 MB extraindo um PDF de 32 páginas.
+O plano também tem só 0,1 de CPU, e os prazos contam tempo de relógio: lá, a extração e o processo
+filho têm 45 s e 60 s, contra os 10 s e 15 s do padrão. O backend redeploya só quando `backend/` muda
+(`buildFilter`).
 
 Variáveis do serviço no Render: `SPRING_DATASOURCE_URL` (`jdbc:postgresql://<host>/<banco>?sslmode=require`),
 `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `ANTHROPIC_API_KEY` e `JWT_SECRET` (gerado
 pelo Render), além de `CORS_ALLOWED_ORIGIN_PATTERNS=https://lucpc.github.io`. O build web lê o endereço
-do backend da variável de repositório `API_URL` do GitHub. O backend não limita o uso da IA por
+do backend da variável de repositório `API_URL` do GitHub, e o GitHub Pages precisa estar com a
+origem "GitHub Actions" (Settings > Pages). O backend não limita o uso da IA por
 usuário (Épico 7): com a chave do servidor exposta num endereço público, o limite de gastos fica no
 console da Anthropic.
