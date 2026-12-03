@@ -1,6 +1,8 @@
 # Blueprint do Render para o backend (docs/04-arquitetura-tecnica.md, "Deploy").
 # No painel do Render: New > Blueprint, apontando para este repositório.
 # Os valores com sync: false são pedidos na criação e nunca ficam no repositório.
+# Sem ANTHROPIC_API_KEY: a demonstração pública roda sem IA (o gerar-ia responde 503). Para ligar,
+# acrescentar a variável no painel do serviço, com um limite de gastos no console da Anthropic.
 
 services:
   - type: web
@@ -23,8 +25,6 @@ services:
       - key: SPRING_DATASOURCE_USERNAME
         sync: false
       - key: SPRING_DATASOURCE_PASSWORD
-        sync: false
-      - key: ANTHROPIC_API_KEY
         sync: false
       - key: JWT_SECRET
         generateValue: true

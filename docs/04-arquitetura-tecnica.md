@@ -157,9 +157,10 @@ filho têm 45 s e 60 s, contra os 10 s e 15 s do padrão. O backend redeploya s�
 (`buildFilter`).
 
 Variáveis do serviço no Render: `SPRING_DATASOURCE_URL` (`jdbc:postgresql://<host>/<banco>?sslmode=require`),
-`SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `ANTHROPIC_API_KEY` e `JWT_SECRET` (gerado
+`SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` e `JWT_SECRET` (gerado
 pelo Render), além de `CORS_ALLOWED_ORIGIN_PATTERNS=https://lucpc.github.io`. O build web lê o endereço
 do backend da variável de repositório `API_URL` do GitHub, e o GitHub Pages precisa estar com a
-origem "GitHub Actions" (Settings > Pages). O backend não limita o uso da IA por
-usuário (Épico 7): com a chave do servidor exposta num endereço público, o limite de gastos fica no
-console da Anthropic.
+origem "GitHub Actions" (Settings > Pages). A demonstração pública roda sem `ANTHROPIC_API_KEY`,
+então o `gerar-ia` responde 503: o backend não limita o uso da IA por usuário (Épico 7), e uma chave
+num endereço público ficaria aberta a qualquer conta criada. Para ligar a IA, acrescentar a variável no
+painel do Render, com um limite de gastos no console da Anthropic.
