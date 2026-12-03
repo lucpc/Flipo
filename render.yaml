@@ -7,6 +7,8 @@ services:
     name: flipo-api
     runtime: docker
     plan: free
+    # Mesma região do banco no Neon (AWS us-east-1).
+    region: virginia
     branch: main
     dockerContext: ./backend
     dockerfilePath: ./backend/Dockerfile
