@@ -47,13 +47,12 @@ public class ExtracaoDeTextoPdfService {
 	/** Onde o marcador de fim precisa aparecer: nos últimos 1024 bytes, como o Acrobat aceita. */
 	private static final int JANELA_DO_FIM = 1024;
 
-	/** Prazo de CPU da extração dentro do filho, a última barreira do {@link ExtratorDeTextoLimitado}. */
-	private static final Duration PRAZO_DA_EXTRACAO = Duration.ofSeconds(10);
-
 	/**
-	 * Padrões das propriedades {@code flipo.pdf.*} (application.properties). O prazo do processo cobre
-	 * a partida da JVM, os 10 s da extração e uma folga; passou dele, o filho é encerrado à força.
+	 * Padrões das propriedades {@code flipo.pdf.*} (application.properties). O prazo da extração conta
+	 * dentro do filho e é a última barreira do {@link ExtratorDeTextoLimitado}. O prazo do processo cobre
+	 * a partida da JVM, o prazo da extração e uma folga; passou dele, o filho é encerrado à força.
 	 */
+	static final String PRAZO_DA_EXTRACAO_PADRAO = "10s";
 	static final String HEAP_PADRAO = "256m";
 	static final String PRAZO_DO_PROCESSO_PADRAO = "15s";
 	static final String VAGAS_PADRAO = "2";
@@ -95,11 +94,20 @@ public class ExtracaoDeTextoPdfService {
 
 	@Autowired
 	public ExtracaoDeTextoPdfService(
+			@Value("${flipo.pdf.extracao.prazo:" + PRAZO_DA_EXTRACAO_PADRAO + "}") Duration prazoDaExtracao,
 			@Value("${flipo.pdf.processo.heap:" + HEAP_PADRAO + "}") String heap,
 			@Value("${flipo.pdf.processo.prazo:" + PRAZO_DO_PROCESSO_PADRAO + "}") Duration prazoDoProcesso,
 			@Value("${flipo.pdf.vagas:" + VAGAS_PADRAO + "}") int vagas) {
-		this(PRAZO_DA_EXTRACAO, heap, prazoDoProcesso, new Semaphore(vagasValidas(vagas), true), ESPERA_POR_VAGA,
-				ProcessoDeExtracaoPdf.class.getName());
+		this(prazoDaExtracaoValido(prazoDaExtracao), heap, prazoDoProcesso, new Semaphore(vagasValidas(vagas), true),
+				ESPERA_POR_VAGA, ProcessoDeExtracaoPdf.class.getName());
+	}
+
+	/** Com prazo zero, toda extração seria recusada como pesada demais. */
+	private static Duration prazoDaExtracaoValido(Duration prazo) {
+		if (prazo.isNegative() || prazo.isZero()) {
+			throw new IllegalArgumentException("flipo.pdf.extracao.prazo precisa ser maior que zero: " + prazo);
+		}
+		return prazo;
 	}
 
 	private static int vagasValidas(int vagas) {
@@ -122,8 +130,8 @@ public class ExtracaoDeTextoPdfService {
 		// Com menos folga, o prazo do processo venceria antes do prazo da extração, e um PDF longo, que
 		// entregaria o texto já lido como truncado, seria recusado como pesado demais.
 		if (prazoDoProcesso.compareTo(prazoDaExtracao.plus(FOLGA_DO_PRAZO)) < 0) {
-			throw new IllegalArgumentException("flipo.pdf.processo.prazo precisa passar de "
-					+ prazoDaExtracao.plus(FOLGA_DO_PRAZO).toSeconds() + " s: " + prazoDoProcesso);
+			throw new IllegalArgumentException("flipo.pdf.processo.prazo precisa ser pelo menos flipo.pdf.extracao.prazo mais "
+					+ FOLGA_DO_PRAZO.toSeconds() + " s (" + prazoDaExtracao.plus(FOLGA_DO_PRAZO) + "): " + prazoDoProcesso);
 		}
 		this.prazoDaExtracao = prazoDaExtracao;
 		this.heap = heap;
