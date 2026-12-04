@@ -56,6 +56,7 @@ void main() {
       'GET /api/usuarios/me': () =>
           json(200, {'id': 'u1', 'nome': 'Ana', 'email': 'ana@exemplo.com'}),
       'GET /api/materias/m1/cartoes': () => json(200, []),
+      'GET /api/materias/m1/topicos': () => json(200, []),
       ...respostas,
     };
     await tester.pumpWidget(
@@ -510,6 +511,7 @@ void main() {
                         {...cartao, 'arquivado': arquivado},
                       ])
                     : json(200, []),
+              'GET /api/materias/m1/topicos' => json(200, []),
               'PATCH /api/cartoes/c1/arquivar' => () {
                 arquivado = true;
                 return json(200, {...cartao, 'arquivado': true});

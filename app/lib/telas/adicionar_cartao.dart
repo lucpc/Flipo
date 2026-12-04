@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../widgets/coluna_central.dart';
 import '../widgets/formulario_cartao.dart';
+import '../widgets/seletor_de_topico.dart';
 import 'gerar_ia.dart';
 import 'revisao.dart';
 
@@ -15,6 +16,8 @@ class TelaAdicionarCartao extends StatelessWidget {
     required this.api,
     required this.materiaId,
     required this.nomeDaMateria,
+    this.topicos = const [],
+    this.topicoId,
   });
 
   final ApiClient api;
@@ -22,6 +25,12 @@ class TelaAdicionarCartao extends StatelessWidget {
 
   /// A matéria de destino, no texto de apoio abaixo do título da criação manual e da IA.
   final String nomeDaMateria;
+
+  /// Os tópicos da matéria, para o seletor de destino; vazio, o seletor não aparece.
+  final List<Topico> topicos;
+
+  /// O destino que já vem escolhido: o tópico de onde o usuário veio, ou null se veio da matéria.
+  final String? topicoId;
 
   /// Abre o caminho [tela] e, se ela devolver o aviso da Revisão, fecha com ele.
   Future<void> _abrir(BuildContext context, Widget tela) async {
@@ -60,6 +69,8 @@ class TelaAdicionarCartao extends StatelessWidget {
                     api: api,
                     materiaId: materiaId,
                     nomeDaMateria: nomeDaMateria,
+                    topicos: topicos,
+                    topicoId: topicoId,
                   ),
                 ),
               ),
@@ -73,6 +84,8 @@ class TelaAdicionarCartao extends StatelessWidget {
                     api: api,
                     materiaId: materiaId,
                     nomeDaMateria: nomeDaMateria,
+                    topicos: topicos,
+                    topicoId: topicoId,
                   ),
                 ),
               ),
@@ -125,23 +138,33 @@ class _Caminho extends StatelessWidget {
 }
 
 /// Criação manual (quadro 04a): pergunta e resposta, que seguem para a Revisão como um cartão só,
-/// já aceito (04b). Voltar da Revisão sem salvar devolve o formulário como estava.
-class _TelaCriarManual extends StatelessWidget {
+/// já aceito (04b). Com tópicos na matéria, o seletor "Tópico" escolhe o destino. Voltar da
+/// Revisão sem salvar devolve o formulário como estava.
+class _TelaCriarManual extends StatefulWidget {
   const _TelaCriarManual({
     required this.api,
     required this.materiaId,
     required this.nomeDaMateria,
+    required this.topicos,
+    required this.topicoId,
   });
 
   final ApiClient api;
   final String materiaId;
   final String nomeDaMateria;
+  final List<Topico> topicos;
+  final String? topicoId;
 
-  Future<void> _revisar(
-    BuildContext context,
-    String pergunta,
-    String resposta,
-  ) async {
+  @override
+  State<_TelaCriarManual> createState() => _TelaCriarManualState();
+}
+
+class _TelaCriarManualState extends State<_TelaCriarManual> {
+  late String? _topicoId = widget.topicoId;
+
+  Future<void> _revisar(String pergunta, String resposta) async {
+    // O destino de agora: voltar da Revisão e trocá-lo vale para a próxima.
+    final topicoId = _topicoId;
     final aviso = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) => TelaRevisao(
@@ -152,10 +175,11 @@ class _TelaCriarManual extends StatelessWidget {
               origem: 'manual',
             ),
           ],
-          salvar: (cartoes) => api.criarCartao(
-            materiaId,
+          salvar: (cartoes) => widget.api.criarCartao(
+            widget.materiaId,
             cartoes.single.pergunta,
             cartoes.single.resposta,
+            topicoId: topicoId,
           ),
           titulo: 'Revisar cartão',
           lembrete: 'Nada foi salvo ainda',
@@ -163,7 +187,7 @@ class _TelaCriarManual extends StatelessWidget {
         ),
       ),
     );
-    if (aviso != null && context.mounted) Navigator.of(context).pop(aviso);
+    if (aviso != null && mounted) Navigator.of(context).pop(aviso);
   }
 
   @override
@@ -179,18 +203,25 @@ class _TelaCriarManual extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '$nomeDaMateria · criação manual',
+                  '${widget.nomeDaMateria} · criação manual',
                   style: tema.textTheme.bodyMedium?.copyWith(
                     color: tema.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 16),
+                if (widget.topicos.isNotEmpty) ...[
+                  SeletorDeTopico(
+                    topicos: widget.topicos,
+                    topicoId: _topicoId,
+                    aoMudar: (id) => setState(() => _topicoId = id),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 FormularioCartao(
                   rotulo: 'Ir para revisão',
                   icone: Icons.chevron_right,
                   ajuda: 'Você confere o cartão na revisão antes de salvar.',
-                  aoConfirmar: (pergunta, resposta) =>
-                      _revisar(context, pergunta, resposta),
+                  aoConfirmar: _revisar,
                 ),
               ],
             ),

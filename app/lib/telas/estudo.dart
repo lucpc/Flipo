@@ -8,16 +8,30 @@ import 'adicionar_cartao.dart';
 import 'editar_cartao.dart';
 
 /// Sessão de estudo (docs/01-fluxos-de-usuario.md, seção 5, quadros 05a–05e): busca só os cartões
-/// ativos e entrega a lista ao [Baralho]. A sessão em si não grava nada: o lápis do cartão abre
-/// a edição (seção 6), e é ela que grava.
+/// ativos e entrega a lista ao [Baralho]. Aberta pela matéria, tem os cartões dela toda, com e sem
+/// tópico, e o de um tópico mostra o nome dele; aberta por um [topico], só os dele, com
+/// "Matéria · Tópico" no cabeçalho. A sessão em si não grava nada: o lápis do cartão abre a edição
+/// (seção 6), e é ela que grava.
 ///
 /// Fecha devolvendo o aviso de um cartão arquivado na sessão para a tela da matéria, ou null se
 /// nenhum foi arquivado.
 class TelaEstudo extends StatefulWidget {
-  const TelaEstudo({super.key, required this.api, required this.materia});
+  const TelaEstudo({
+    super.key,
+    required this.api,
+    required this.materia,
+    this.topicos = const [],
+    this.topico,
+  });
 
   final ApiClient api;
   final Materia materia;
+
+  /// Os tópicos da matéria: os nomes nos cartões e o seletor da edição.
+  final List<Topico> topicos;
+
+  /// O tópico da sessão; null na sessão da matéria toda.
+  final Topico? topico;
 
   @override
   State<TelaEstudo> createState() => _TelaEstudoState();
@@ -44,7 +58,10 @@ class _TelaEstudoState extends State<TelaEstudo> {
   Future<void> _carregar() async {
     if (_erro != null) setState(() => _erro = null);
     try {
-      final cartoes = await widget.api.listarCartoes(widget.materia.id);
+      final cartoes = await widget.api.listarCartoes(
+        widget.materia.id,
+        topicoId: widget.topico?.id,
+      );
       if (!mounted) return;
       setState(() => _cartoes = cartoes);
     } catch (e) {
@@ -62,6 +79,8 @@ class _TelaEstudoState extends State<TelaEstudo> {
           api: widget.api,
           materiaId: widget.materia.id,
           nomeDaMateria: widget.materia.nome,
+          topicos: widget.topicos,
+          topicoId: widget.topico?.id,
         ),
       ),
     );
@@ -79,6 +98,7 @@ class _TelaEstudoState extends State<TelaEstudo> {
           api: widget.api,
           nomeDaMateria: widget.materia.nome,
           cartao: cartao,
+          topicos: widget.topicos,
         ),
       ),
     );
@@ -86,7 +106,12 @@ class _TelaEstudoState extends State<TelaEstudo> {
     final cartoes = _cartoes;
     if (resultado == null || cartoes == null || !mounted) return;
     setState(() {
-      _cartoes = resultado.aplicarEm(cartoes, arquivados: false);
+      // Na sessão de um tópico, o cartão que foi para outro lugar também sai.
+      _cartoes = resultado.aplicarEm(
+        cartoes,
+        arquivados: false,
+        topicoId: widget.topico?.id,
+      );
       _editou = true;
       _aviso = resultado.aviso ?? _aviso;
     });
@@ -104,16 +129,29 @@ class _TelaEstudoState extends State<TelaEstudo> {
     );
   }
 
+  String get _titulo => switch (widget.topico) {
+    null => widget.materia.nome,
+    final topico => '${widget.materia.nome} · ${topico.nome}',
+  };
+
   Widget _conteudo(BuildContext context) {
     final cartoes = _cartoes;
     if (cartoes != null && (cartoes.isNotEmpty || _editou)) {
       final cores = Theme.of(context).colorScheme;
+      final nomes = {for (final t in widget.topicos) t.id: t.nome};
       return Baralho(
         cartoes: cartoes,
-        titulo: widget.materia.nome,
+        titulo: _titulo,
         posicao: (numero, total) => 'cartão $numero de $total',
         tituloDoFim: 'Você passou pelos cartões ativos',
         apoioDoFim: 'Sem nota, sem placar. Volte quando quiser.',
+        // Na sessão do tópico, o nome já está no cabeçalho.
+        rotuloDeVoltar: widget.topico == null
+            ? 'Voltar para a matéria'
+            : 'Voltar para o tópico',
+        topicoDoCartao: widget.topico == null
+            ? (cartao) => nomes[cartao.topicoId]
+            : null,
         cantoDoCartao: (cartao) => IconButton(
           tooltip: 'Editar cartão',
           onPressed: () => _editar(cartao),
@@ -128,7 +166,7 @@ class _TelaEstudoState extends State<TelaEstudo> {
     final tema = Theme.of(context);
     final erro = _erro;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.materia.nome)),
+      appBar: AppBar(title: Text(_titulo)),
       body: SafeArea(
         child: ColunaCentral(
           child: Center(
@@ -152,7 +190,9 @@ class _TelaEstudoState extends State<TelaEstudo> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Nenhum cartão ativo nesta matéria',
+                          widget.topico == null
+                              ? 'Nenhum cartão ativo nesta matéria'
+                              : 'Nenhum cartão ativo neste tópico',
                           textAlign: TextAlign.center,
                           style: tema.textTheme.titleMedium,
                         ),

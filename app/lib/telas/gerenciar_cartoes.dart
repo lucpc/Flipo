@@ -6,8 +6,9 @@ import '../widgets/mensagem_de_erro.dart';
 import 'editar_cartao.dart';
 
 /// Gerenciar cartões (docs/01-fluxos-de-usuario.md, seção 3): todos os cartões da matéria, os
-/// ativos e depois os arquivados, cada grupo com o seu título. Tocar num cartão abre a edição
-/// (seção 6), e o que ela devolve já entra na lista, sem buscar de novo.
+/// ativos e depois os arquivados, cada grupo com o seu título, e o nome do tópico de cada um.
+/// Tocar num cartão abre a edição (seção 6), e o que ela devolve já entra na lista, sem buscar de
+/// novo.
 ///
 /// Fecha devolvendo o aviso de uma edição para a tela da matéria (ex.: "Cartão arquivado —
 /// agora está no Arquivo"), ou null se nenhuma deixou aviso que ainda vale.
@@ -16,10 +17,14 @@ class TelaGerenciarCartoes extends StatefulWidget {
     super.key,
     required this.api,
     required this.materia,
+    this.topicos = const [],
   });
 
   final ApiClient api;
   final Materia materia;
+
+  /// Os tópicos da matéria: os nomes nos cartões e o seletor da edição.
+  final List<Topico> topicos;
 
   @override
   State<TelaGerenciarCartoes> createState() => _TelaGerenciarCartoesState();
@@ -64,6 +69,7 @@ class _TelaGerenciarCartoesState extends State<TelaGerenciarCartoes> {
           api: widget.api,
           nomeDaMateria: widget.materia.nome,
           cartao: cartao,
+          topicos: widget.topicos,
         ),
       ),
     );
@@ -146,17 +152,21 @@ class _TelaGerenciarCartoesState extends State<TelaGerenciarCartoes> {
     }
     final ativos = cartoes.where((c) => !c.arquivado).toList();
     final arquivados = cartoes.where((c) => c.arquivado).toList();
+    final nomes = {for (final t in widget.topicos) t.id: t.nome};
+    Widget item(Cartao cartao) => _ItemCartao(
+      cartao,
+      topico: nomes[cartao.topicoId],
+      aoTocar: () => _editar(cartao),
+    );
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         if (ativos.isNotEmpty)
           _Grupo(_contagem(ativos.length, 'ativo', 'ativos')),
-        for (final cartao in ativos)
-          _ItemCartao(cartao, aoTocar: () => _editar(cartao)),
+        for (final cartao in ativos) item(cartao),
         if (arquivados.isNotEmpty)
           _Grupo(_contagem(arquivados.length, 'arquivado', 'arquivados')),
-        for (final cartao in arquivados)
-          _ItemCartao(cartao, aoTocar: () => _editar(cartao)),
+        for (final cartao in arquivados) item(cartao),
       ],
     );
   }
@@ -180,17 +190,21 @@ class _Grupo extends StatelessWidget {
   }
 }
 
-/// Um cartão da lista: pergunta e resposta, com o ícone do estado. O arquivado usa o do Arquivo,
+/// Um cartão da lista: pergunta e resposta, com o ícone do estado e, se ele está num tópico, o
+/// nome do tópico acima da pergunta, discreto como no estudo. O arquivado usa o ícone do Arquivo,
 /// na íris, o acento que a revisão do Arquivo também usa.
 class _ItemCartao extends StatelessWidget {
-  const _ItemCartao(this.cartao, {required this.aoTocar});
+  const _ItemCartao(this.cartao, {required this.topico, required this.aoTocar});
 
   final Cartao cartao;
+  final String? topico;
   final VoidCallback aoTocar;
 
   @override
   Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
+    final tema = Theme.of(context);
+    final cores = tema.colorScheme;
+    final topico = this.topico;
     return Card(
       child: ListTile(
         leading: cartao.arquivado
@@ -204,10 +218,20 @@ class _ItemCartao extends StatelessWidget {
                 color: cores.primary,
                 semanticLabel: 'ativo',
               ),
-        title: Text(
-          cartao.pergunta,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (topico != null)
+              Text(
+                topico,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: tema.textTheme.labelMedium?.copyWith(
+                  color: cores.onSurfaceVariant,
+                ),
+              ),
+            Text(cartao.pergunta, maxLines: 2, overflow: TextOverflow.ellipsis),
+          ],
         ),
         subtitle: Text(
           cartao.resposta,
