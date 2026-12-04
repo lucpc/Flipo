@@ -216,7 +216,7 @@ class _TelaEditarCartaoState extends State<TelaEditarCartao> {
       builder: (context) {
         final cores = Theme.of(context).colorScheme;
         return AlertDialog(
-          title: const Text('Excluir cartão?'),
+          title: const Text('Apagar cartão?'),
           // Arquivado, o cartão já está fora do estudo: a sugestão de arquivar não cabe.
           content: Text(
             cartao.arquivado
@@ -235,7 +235,7 @@ class _TelaEditarCartaoState extends State<TelaEditarCartao> {
                 backgroundColor: cores.error,
                 foregroundColor: cores.onError,
               ),
-              child: const Text('Excluir'),
+              child: const Text('Apagar'),
             ),
           ],
         );
@@ -346,8 +346,8 @@ class _TelaEditarCartaoState extends State<TelaEditarCartao> {
                             cores.error,
                       ),
                       child: emAndamento == _Acao.excluir
-                          ? const IndicadorDeEnvio('Excluir cartão')
-                          : const Text('Excluir cartão'),
+                          ? const IndicadorDeEnvio('Apagar cartão')
+                          : const Text('Apagar cartão'),
                     ),
                   ),
                 ],

@@ -515,9 +515,9 @@ void main() {
       await abrirArquivo(tester);
 
       await tocar(tester, editar);
-      await tocar(tester, find.text('Excluir cartão'));
+      await tocar(tester, find.text('Apagar cartão'));
       expect(find.text('"Pergunta 1" será apagado de vez.'), findsOneWidget);
-      await tocar(tester, find.text('Excluir'));
+      await tocar(tester, find.text('Apagar'));
 
       expect(mudancas(), ['DELETE /api/cartoes/c1']);
       expect(find.byType(TelaArquivo), findsOneWidget);

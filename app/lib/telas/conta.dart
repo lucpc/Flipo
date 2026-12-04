@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../widgets/coluna_central.dart';
 
 /// Conta (docs/01-fluxos-de-usuario.md, seção 8), aberta pelo avatar de Minhas matérias. Por ora
-/// só "Sair"; "Excluir conta" chega na #44 e a chave de IA no E6.
+/// só "Sair"; "Apagar conta" chega na #44 e a chave de IA no E6.
 class TelaConta extends StatelessWidget {
   const TelaConta({super.key, required this.aoSair});
 
