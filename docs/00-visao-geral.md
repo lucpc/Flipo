@@ -88,6 +88,8 @@ o produto tem que ter, e a ordem de implementação segue o produto (ver `Backlo
 - Cadastro/login de usuário (multi-tenant — cada usuário só vê seus próprios dados)
 - Excluir a própria conta e todos os dados (exigência das lojas de aplicativos)
 - CRUD de matérias
+- Tópicos dentro da matéria (um nível, opcionais), para separar partes de uma disciplina:
+  em "Processos de Software", os tópicos RUP, XP e Scrum
 - CRUD de cartões (manual)
 - Geração de cartões por IA a partir de texto colado ou PDF, com tela de revisão
 - Sessão de estudo simples (virar cartão, avançar)
@@ -101,8 +103,9 @@ o produto tem que ter, e a ordem de implementação segue o produto (ver `Backlo
   de estudo sem pressão (cenário C6 do relatório de PIU: a ansiedade dos decks "atrasados" é o
   que faz o usuário abandonar outras ferramentas)
 - Microsserviço em Rust (cogitado, descartado por decisão do dono do produto)
-- Tags além da matéria e grafo de conhecimento: a matéria já é a tag do cartão — livre, criada
-  pelo próprio usuário, sem lista pré-definida — e é a única forma de organização
+- Tags e grafo de conhecimento: a organização é a matéria e, se o usuário quiser, um tópico
+  dentro dela. Cada cartão fica em um lugar só, e não há tópico dentro de tópico. Os tópicos
+  entraram depois do projeto de PIU (Épico 10); antes a matéria era a única organização
 
 **Em aberto (decidir antes de implementar):**
 - Colaboração/compartilhamento de matérias entre usuários

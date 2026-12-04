@@ -1,7 +1,7 @@
 # Contrato de API
 
-Convenções: JSON em request/response. Todos os endpoints abaixo de `/api/materias` e
-`/api/cartoes` exigem autenticação (`Authorization: Bearer <token>`) e são implicitamente
+Convenções: JSON em request/response. Todos os endpoints abaixo de `/api/materias`,
+`/api/topicos` e `/api/cartoes` exigem autenticação (`Authorization: Bearer <token>`) e são implicitamente
 escopados ao usuário autenticado — o `usuarioId` vem do token, nunca de parâmetro de URL/body,
 para impedir que um usuário acesse dados de outro trocando um ID.
 
@@ -51,18 +51,52 @@ DELETE /api/materias/{id}
 204
 ```
 
+Os totais da matéria contam todos os cartões dela, com ou sem tópico.
+
+## Tópicos
+
+```
+GET /api/materias/{materiaId}/topicos
+200 → [{ "id", "nome", "totalAtivos", "totalArquivados" }]
+// em ordem de criação (mais antigo primeiro), com o id como desempate
+404 → matéria inexistente ou de outro usuário
+
+POST /api/materias/{materiaId}/topicos
+Body: { "nome" }
+201 → { "id", "nome", "totalAtivos", "totalArquivados" }
+// nome com a mesma validação do nome da matéria
+404 → matéria inexistente ou de outro usuário
+
+PATCH /api/topicos/{id}
+Body: { "nome" }
+200 → { "id", "nome", "totalAtivos", "totalArquivados" }
+// "Renomear tópico"
+
+DELETE /api/topicos/{id}
+204
+// apaga só o tópico: os cartões dele voltam para a matéria (topicoId null), na mesma transação.
+// Nenhum cartão é apagado.
+
+// os três por id → 404 se o tópico não existe ou é de outro usuário
+```
+
+Um nível só: não há tópico dentro de tópico, e um cartão fica em um tópico no máximo.
+
 ## Cartões
 
 ```
-GET /api/materias/{materiaId}/cartoes?arquivado=false
+GET /api/materias/{materiaId}/cartoes?arquivado=false&topicoId={topicoId}
 // arquivado é opcional, default false (sessão de estudo). arquivado=true alimenta a revisão do Arquivo.
-200 → [{ "id", "pergunta", "resposta", "origem", "arquivado" }]
+// topicoId é opcional: sem ele vêm os cartões da matéria toda (com e sem tópico); com ele, só os
+// do tópico. topicoId de outra matéria ou de outro usuário → 404.
+200 → [{ "id", "pergunta", "resposta", "origem", "arquivado", "topicoId" }]
 // em ordem de criação (mais antigo primeiro), com o id como desempate. Editar, arquivar ou
 // desarquivar não muda a posição do cartão.
 
 POST /api/materias/{materiaId}/cartoes
-Body: { "pergunta", "resposta" }
-201 → { "id", "pergunta", "resposta", "origem": "manual", "arquivado": false }
+Body: { "pergunta", "resposta", "topicoId" }
+// topicoId opcional: ausente ou null = direto na matéria. Tópico de outra matéria → 404.
+201 → { "id", "pergunta", "resposta", "origem": "manual", "arquivado": false, "topicoId" }
 
 PATCH /api/cartoes/{id}
 Body: { "pergunta", "resposta" }
@@ -75,6 +109,12 @@ PATCH /api/cartoes/{id}/arquivar
 PATCH /api/cartoes/{id}/desarquivar
 200 → { "id", "pergunta", "resposta", "origem", "arquivado": false }
 
+PATCH /api/cartoes/{id}/topico
+Body: { "topicoId" }
+// move o cartão para um tópico da mesma matéria, ou para a matéria (topicoId null). Não muda
+// conteúdo, arquivado nem a posição do cartão. Tópico de outra matéria → 404.
+200 → { "id", "pergunta", "resposta", "origem", "arquivado", "topicoId" }
+
 DELETE /api/cartoes/{id}
 204
 ```
@@ -84,7 +124,12 @@ mantém a edição de texto semanticamente separada da ação de arquivar, o que
 essas ações como eventos distintos se um histórico de atividade for adicionado no futuro. Os três
 devolvem o mesmo `CartaoResponse` completo do `GET`/`POST` (em vez de um schema reduzido só pra
 `arquivar`/`desarquivar`) pelo mesmo critério já adotado em `POST /api/materias`: um único formato
-de recurso na API é mais simples do que um schema mínimo por endpoint.
+de recurso na API é mais simples do que um schema mínimo por endpoint. Todo `CartaoResponse` traz
+`topicoId` (null quando o cartão está direto na matéria).
+
+Mover de tópico também é um endpoint próprio, e não um campo do `PATCH` de conteúdo: num `PATCH`,
+um app antigo que não manda `topicoId` teria o campo lido como null e tiraria o cartão do tópico
+a cada edição de texto.
 
 ## Geração de cartões por IA
 
@@ -114,7 +159,9 @@ Body: { "texto": "...", "quantidade": 10, "nivel": "definicao" }
 503 → { "mensagem" } o servidor não tem geração por IA configurada
 
 POST /api/materias/{materiaId}/cartoes/lote
-Body: { "cartoes": [{ "pergunta", "resposta" }] }
+Body: { "topicoId", "cartoes": [{ "pergunta", "resposta" }] }
+// topicoId opcional, vale para o lote todo: ausente ou null = direto na matéria. Tópico de outra
+// matéria → 404. O gerar-ia não recebe tópico: não grava nada, e o destino só importa no lote.
 // os cartões que o usuário aceitou/editou na tela de revisão: de 1 a 40 (o máximo de um
 // gerar-ia), cada um com a mesma validação do POST .../cartoes. Fora disso → 400.
 201 → [{ "id", "pergunta", "resposta", "origem": "ia", "arquivado": false }]

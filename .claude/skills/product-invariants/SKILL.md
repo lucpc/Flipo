@@ -24,8 +24,10 @@ These were considered and deliberately rejected. Do not reintroduce them as "imp
 - No Rust microservice for text preprocessing.
 - No gamification: no streaks, points, badges, "overdue" indicators, or error counters. It
   contradicts the no-pressure study philosophy.
-- No tags beyond the subject, no knowledge graph. `Materia` is the card's only grouping and
-  already acts as a free, user-created tag.
+- Exactly two fixed levels of organization: `Materia` and, optionally, one `Topico` inside it.
+  Each card lives in one place only (`topico_id` null = directly in the subject). No nested
+  topics, no tags that cross subjects or topics, no knowledge graph.
+- Deleting a topic never deletes cards: they go back to the subject (`topico_id = null`).
 
 ## AI-generation boundary — never bypass
 
@@ -41,12 +43,13 @@ These were considered and deliberately rejected. Do not reintroduce them as "imp
 
 ## Authorization and data scoping
 
-- Every `Materia`/`Cartao` query is implicitly scoped to the authenticated user via the JWT
+- Every `Materia`/`Topico`/`Cartao` query is implicitly scoped to the authenticated user via the JWT
   subject. Never accept `usuarioId` from a path parameter or request body to select whose data to
   read or write.
-- Before any read/update/delete on a `Materia` or `Cartao` by id, verify it belongs to the
-  authenticated user — a valid JWT for user A must never be able to touch user B's row by
-  guessing/enumerating an id.
+- Before any read/update/delete on a `Materia`, `Topico` or `Cartao` by id, verify it belongs to
+  the authenticated user — a valid JWT for user A must never be able to touch user B's row by
+  guessing/enumerating an id. A `topicoId` sent in a body or query must belong to the same
+  subject as the card, not just to the same user.
 
 ## Secrets and credentials
 
