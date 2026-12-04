@@ -124,24 +124,26 @@ class _BaralhoState extends State<Baralho> {
     double linha(TextStyle estilo) =>
         escala.scale(estilo.fontSize!) * (estilo.height ?? 1.2);
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: math.max(
-          kToolbarHeight,
-          linha(estiloTitulo) + linha(estiloPosicao) + 8,
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(widget.titulo, maxLines: 1, overflow: TextOverflow.ellipsis),
-            if (atual != null)
-              Text(
-                widget.posicao(_indice + 1, cartoes.length),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: estiloPosicao,
-              ),
-          ],
+      appBar: CabecalhoCentral(
+        AppBar(
+          toolbarHeight: math.max(
+            kToolbarHeight,
+            linha(estiloTitulo) + linha(estiloPosicao) + 8,
+          ),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(widget.titulo, maxLines: 1, overflow: TextOverflow.ellipsis),
+              if (atual != null)
+                Text(
+                  widget.posicao(_indice + 1, cartoes.length),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: estiloPosicao,
+                ),
+            ],
+          ),
         ),
       ),
       body: SafeArea(

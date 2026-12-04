@@ -4,7 +4,9 @@ As telas nasceram do protótipo interativo feito para a disciplina de PIU (Figma
 07c, tela de celular 390×844). O código entre parênteses nas seções (ex: 04c) é o nome do quadro no
 Figma. Com a disciplina encerrada, o Figma não é mais atualizado: telas novas, como as de tópico,
 são descritas só aqui e não têm quadro. O mesmo app Flutter roda em Android, iOS e web (ver `04-arquitetura-tecnica.md`): o layout
-é pensado primeiro para o celular e, em telas largas, a coluna de conteúdo fica centralizada.
+é pensado primeiro para o celular e, em telas largas, a coluna de conteúdo fica centralizada. O
+cabeçalho acompanha a coluna: o fundo da barra ocupa a largura toda, mas o voltar, o título e as
+ações (ex: o menu ⋮) ficam na mesma largura do conteúdo, e não nos cantos da janela.
 
 Princípio que atravessa todas as telas: criar e estudar com poucos toques. O estudante não pode
 perder com a ferramenta o tempo que deveria estar estudando.

@@ -6,6 +6,7 @@ import 'package:flipo/telas/arquivo.dart';
 import 'package:flipo/telas/estudo.dart';
 import 'package:flipo/telas/gerenciar_cartoes.dart';
 import 'package:flipo/telas/autenticacao.dart';
+import 'package:flipo/widgets/coluna_central.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -855,6 +856,74 @@ void main() {
       expect(find.byType(TelaLogin), findsOneWidget);
       expect(find.text('Sua sessão expirou. Entre de novo.'), findsOneWidget);
       expect(listagens(), 1);
+    });
+  });
+
+  group('cabeçalho na coluna do conteúdo', () {
+    Future<void> abrirMateria(WidgetTester tester, Size tela) async {
+      tester.view.physicalSize = tela;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await abrirApp(tester, {
+        'GET /api/materias': () => json(200, [materia('m1', 'Redes', 6, 2)]),
+      });
+      await tester.tap(find.text('Redes'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('em tela larga, o voltar e o ⋮ ficam na coluna, e o fundo da '
+        'barra ocupa a largura toda', (tester) async {
+      await abrirMateria(tester, const Size(1280, 800));
+
+      // A coluna do conteúdo (ColunaCentral), que o cabeçalho acompanha.
+      const esquerda = (1280 - ColunaCentral.larguraMaxima) / 2;
+      const direita = esquerda + ColunaCentral.larguraMaxima;
+      // O fundo da barra é o próprio AppBar, na largura toda; o conteúdo dele, na coluna.
+      expect(tester.getRect(find.byType(AppBar)).width, 1280);
+      final conteudo = tester.getRect(find.byType(NavigationToolbar));
+      expect(conteudo.left, esquerda);
+      expect(conteudo.right, direita);
+      final voltar = tester.getRect(find.byType(BackButton));
+      final menu = tester.getRect(find.byTooltip('Mais opções'));
+      for (final (nome, alvo) in [('voltar', voltar), ('⋮', menu)]) {
+        expect(alvo.left, greaterThanOrEqualTo(esquerda), reason: nome);
+        expect(alvo.right, lessThanOrEqualTo(direita), reason: nome);
+      }
+      // Nas pontas da coluna, como no celular.
+      expect(voltar.left - esquerda, lessThan(kToolbarHeight));
+      expect(direita - menu.right, lessThan(kToolbarHeight));
+
+      // Os botões seguem funcionando.
+      await tester.tap(find.byTooltip('Mais opções'));
+      await tester.pumpAndSettle();
+      expect(find.text('Editar matéria'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 790));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Minhas matérias'), findsOneWidget);
+    });
+
+    testWidgets('no celular, a barra é a tela toda, com o voltar e o ⋮ nas '
+        'bordas', (tester) async {
+      await abrirMateria(tester, const Size(390, 844));
+
+      expect(
+        tester.getRect(find.byType(AppBar)),
+        const Rect.fromLTWH(0, 0, 390, kToolbarHeight),
+      );
+      expect(
+        tester.getRect(find.byType(NavigationToolbar)),
+        const Rect.fromLTWH(0, 0, 390, kToolbarHeight),
+      );
+      expect(
+        tester.getRect(find.byType(BackButton)).left,
+        lessThan(kToolbarHeight),
+      );
+      expect(
+        tester.getRect(find.byTooltip('Mais opções')).right,
+        greaterThan(390 - kToolbarHeight),
+      );
     });
   });
 }

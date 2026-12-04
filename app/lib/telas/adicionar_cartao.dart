@@ -46,7 +46,7 @@ class TelaAdicionarCartao extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Adicionar cartão')),
+      appBar: CabecalhoCentral(AppBar(title: const Text('Adicionar cartão'))),
       body: SafeArea(
         child: ColunaCentral(
           child: ListView(
@@ -195,7 +195,7 @@ class _TelaCriarManualState extends State<_TelaCriarManual> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Novo cartão')),
+      appBar: CabecalhoCentral(AppBar(title: const Text('Novo cartão'))),
       body: SafeArea(
         child: ColunaCentral(
           child: SingleChildScrollView(

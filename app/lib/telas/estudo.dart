@@ -166,7 +166,7 @@ class _TelaEstudoState extends State<TelaEstudo> {
     final tema = Theme.of(context);
     final erro = _erro;
     return Scaffold(
-      appBar: AppBar(title: Text(_titulo)),
+      appBar: CabecalhoCentral(AppBar(title: Text(_titulo))),
       body: SafeArea(
         child: ColunaCentral(
           child: Center(

@@ -12,7 +12,7 @@ class TelaConta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Conta')),
+      appBar: CabecalhoCentral(AppBar(title: const Text('Conta'))),
       body: SafeArea(
         child: ColunaCentral(
           child: ListView(
