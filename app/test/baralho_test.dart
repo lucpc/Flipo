@@ -2,6 +2,7 @@ import 'package:flipo/api/api_client.dart';
 import 'package:flipo/theme.dart';
 import 'package:flipo/widgets/baralho.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -457,5 +458,201 @@ void main() {
     await tocar(tester, proximo);
     expect(fim, findsOneWidget);
     expect(avaliacao, findsNothing);
+  });
+
+  group('atalhos de teclado', () {
+    Future<void> tecla(WidgetTester tester, LogicalKeyboardKey tecla) async {
+      await tester.sendKeyEvent(tecla);
+      await tester.pumpAndSettle();
+    }
+
+    const espaco = LogicalKeyboardKey.space;
+    const direita = LogicalKeyboardKey.arrowRight;
+    const esquerda = LogicalKeyboardKey.arrowLeft;
+
+    // O nó de foco do botão (ou do cartão) com este texto.
+    FocusNode focoDe(WidgetTester tester, Finder alvo) =>
+        Focus.of(tester.element(alvo));
+
+    // Leva o foco até [alvo] pelo Tab, como faz quem navega pelo teclado.
+    Future<void> focarComTab(WidgetTester tester, Finder alvo) async {
+      final foco = focoDe(tester, alvo);
+      for (var i = 0; i < 10 && !foco.hasPrimaryFocus; i++) {
+        await tecla(tester, LogicalKeyboardKey.tab);
+      }
+      expect(foco.hasPrimaryFocus, isTrue);
+    }
+
+    testWidgets('Espaço vira o cartão, e de novo volta à pergunta', (
+      tester,
+    ) async {
+      await abrirBaralho(tester, [cartao('a'), cartao('b')]);
+
+      await tecla(tester, espaco);
+      expect(rotuloResposta, findsOneWidget);
+      expect(find.text('Resposta a'), findsOneWidget);
+
+      await tecla(tester, espaco);
+      expect(rotulo, findsOneWidget);
+      expect(find.text('Pergunta a'), findsOneWidget);
+    });
+
+    testWidgets('a seta para a direita avança como "Próximo cartão", pela '
+        'pergunta; no último, leva ao fim, onde as teclas não fazem nada', (
+      tester,
+    ) async {
+      await abrirBaralho(tester, [cartao('a'), cartao('b')]);
+      await tecla(tester, espaco);
+
+      await tecla(tester, direita);
+      expect(find.text('Redes · cartão 2 de 2'), findsOneWidget);
+      expect(rotulo, findsOneWidget);
+      expect(find.text('Pergunta b'), findsOneWidget);
+
+      await tecla(tester, direita);
+      expect(fim, findsOneWidget);
+      for (final t in [direita, esquerda, espaco]) {
+        await tecla(tester, t);
+        expect(fim, findsOneWidget);
+      }
+
+      // "Estudar de novo", tocado, recomeça, e os atalhos seguem valendo.
+      await tocar(tester, estudarDeNovo);
+      await tecla(tester, espaco);
+      expect(find.text('Resposta a'), findsOneWidget);
+    });
+
+    testWidgets('a seta para a esquerda volta como "Cartão anterior", pela '
+        'pergunta, e no primeiro cartão não faz nada', (tester) async {
+      await abrirBaralho(tester, [cartao('a'), cartao('b')]);
+
+      await tecla(tester, esquerda);
+      expect(find.text('Redes · cartão 1 de 2'), findsOneWidget);
+      expect(find.text('Pergunta a'), findsOneWidget);
+
+      await tecla(tester, direita);
+      await tecla(tester, espaco);
+      await tecla(tester, esquerda);
+      expect(find.text('Redes · cartão 1 de 2'), findsOneWidget);
+      expect(rotulo, findsOneWidget);
+      expect(find.text('Pergunta a'), findsOneWidget);
+    });
+
+    testWidgets('com Alt, Ctrl ou Shift, as teclas não são do baralho (ex.: '
+        'Alt+seta é o voltar do navegador)', (tester) async {
+      await abrirBaralho(tester, [cartao('a'), cartao('b')]);
+      await tecla(tester, direita);
+
+      for (final modificador in [
+        LogicalKeyboardKey.altLeft,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.shiftLeft,
+      ]) {
+        await tester.sendKeyDownEvent(modificador);
+        await tester.sendKeyEvent(esquerda);
+        await tester.sendKeyEvent(espaco);
+        await tester.sendKeyUpEvent(modificador);
+        await tester.pumpAndSettle();
+        expect(find.text('Redes · cartão 2 de 2'), findsOneWidget);
+        expect(rotulo, findsOneWidget);
+      }
+    });
+
+    testWidgets('segurar a tecla não repete o atalho', (tester) async {
+      await abrirBaralho(tester, [cartao('a'), cartao('b'), cartao('c')]);
+
+      await tester.sendKeyDownEvent(direita);
+      await tester.sendKeyRepeatEvent(direita);
+      await tester.sendKeyRepeatEvent(direita);
+      await tester.sendKeyUpEvent(direita);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Redes · cartão 2 de 3'), findsOneWidget);
+    });
+
+    testWidgets('num botão focado pelo Tab, Espaço e Enter acionam o botão, '
+        'sem virar o cartão', (tester) async {
+      await abrirBaralho(tester, [cartao('a'), cartao('b'), cartao('c')]);
+      await focarComTab(tester, proximo);
+
+      await tecla(tester, espaco);
+      expect(find.text('Redes · cartão 2 de 3'), findsOneWidget);
+      expect(rotulo, findsOneWidget);
+
+      await tecla(tester, LogicalKeyboardKey.enter);
+      expect(find.text('Redes · cartão 3 de 3'), findsOneWidget);
+      expect(rotulo, findsOneWidget);
+
+      // As setas seguem valendo com o botão focado.
+      await tecla(tester, esquerda);
+      expect(find.text('Redes · cartão 2 de 3'), findsOneWidget);
+      expect(focoDe(tester, proximo).hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('com o cartão focado pelo Tab, Espaço vira uma vez só', (
+      tester,
+    ) async {
+      await abrirBaralho(tester, [cartao('a'), cartao('b')]);
+      await focarComTab(tester, rotulo);
+
+      await tecla(tester, espaco);
+      expect(rotuloResposta, findsOneWidget);
+
+      // O cartão focado sai da tela ao avançar, e o foco volta ao baralho.
+      await tecla(tester, direita);
+      await tecla(tester, espaco);
+      expect(find.text('Resposta b'), findsOneWidget);
+    });
+
+    testWidgets('o botão focado que leva ao fim some, e o foco volta ao '
+        'baralho', (tester) async {
+      await abrirBaralho(tester, [cartao('a')]);
+      await focarComTab(tester, proximo);
+
+      await tecla(tester, LogicalKeyboardKey.enter);
+      expect(fim, findsOneWidget);
+
+      await tocar(tester, estudarDeNovo);
+      await tecla(tester, espaco);
+      expect(find.text('Resposta a'), findsOneWidget);
+    });
+
+    testWidgets('com uma tela aberta por cima, as teclas são dela; ao fechar, '
+        'o baralho volta a recebê-las', (tester) async {
+      final campo = TextEditingController();
+      addTearDown(campo.dispose);
+      await abrirBaralho(
+        tester,
+        [cartao('a'), cartao('b')],
+        canto: (atual) => Builder(
+          builder: (context) => IconButton(
+            tooltip: 'Editar cartão',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('Editar cartão')),
+                  body: TextField(controller: campo, autofocus: true),
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.edit_outlined),
+          ),
+        ),
+      );
+      await tocar(tester, find.byTooltip('Editar cartão'));
+
+      await tester.sendKeyEvent(espaco);
+      await tester.sendKeyEvent(direita);
+      await tester.sendKeyEvent(esquerda);
+      await tester.pumpAndSettle();
+      // Sem teclado de verdade no teste, o espaço não chega a ser digitado; o que importa é que o
+      // baralho, por baixo, não se mexeu.
+      await tocar(tester, find.byType(BackButton));
+      expect(find.text('Redes · cartão 1 de 2'), findsOneWidget);
+      expect(rotulo, findsOneWidget);
+
+      await tecla(tester, direita);
+      expect(find.text('Redes · cartão 2 de 2'), findsOneWidget);
+    });
   });
 }

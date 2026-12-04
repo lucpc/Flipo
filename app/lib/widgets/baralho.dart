@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import 'coluna_central.dart';
@@ -17,6 +18,9 @@ import 'coluna_central.dart';
 /// "Cartão anterior" volta sempre ao cartão antes deste na lista como ela está.
 /// O Arquivo também usa [aviso], para confirmar o desarquivar (quadro 07c), e [rotuloDeRecomecar].
 /// Os dois, quando têm a matéria toda, usam [topicoDoCartao] para mostrar de que tópico é o cartão.
+///
+/// Com teclado físico (#98), Espaço vira o cartão e as setas para a direita e para a esquerda são
+/// "Próximo cartão" e "Cartão anterior", com o mesmo efeito dos botões.
 class Baralho extends StatefulWidget {
   const Baralho({
     super.key,
@@ -102,16 +106,53 @@ class _BaralhoState extends State<Baralho> {
         : null;
   }
 
+  // O cartão na tela; null no fim.
+  Cartao? get _atual =>
+      _indice < widget.cartoes.length ? widget.cartoes[_indice] : null;
+
   // Avançar, voltar ou recomeçar: o cartão que chega começa pela pergunta, mesmo se já foi virado.
   void _navegar(int indice) => setState(() {
     _irPara(indice);
     _viradoId = null;
   });
 
+  void _virar(Cartao atual) =>
+      setState(() => _viradoId = _viradoId == atual.id ? null : atual.id);
+
+  static const _teclaDeVirar = SingleActivator(LogicalKeyboardKey.space);
+  static const _teclaDoProximo = SingleActivator(LogicalKeyboardKey.arrowRight);
+  static const _teclaDoAnterior = SingleActivator(LogicalKeyboardKey.arrowLeft);
+
+  // Os atalhos fazem só o que os botões fariam: no fim, nada; no primeiro cartão, a seta para a
+  // esquerda não volta. Chegam pelo foco do baralho, então a edição ou um diálogo aberto por cima
+  // fica com as próprias teclas. Espaço só vira com o foco no próprio baralho: num botão focado
+  // pelo Tab, Espaço e Enter continuam sendo do botão. As setas valem com o foco em qualquer
+  // ponto do baralho (não há campo de texto nele). Segurar a tecla não repete: os botões também
+  // não repetem.
+  KeyEventResult _atalho(FocusNode foco, KeyEvent evento) {
+    final teclado = HardwareKeyboard.instance;
+    final virar =
+        foco.hasPrimaryFocus && _teclaDeVirar.accepts(evento, teclado);
+    final proximo = _teclaDoProximo.accepts(evento, teclado);
+    final anterior = _teclaDoAnterior.accepts(evento, teclado);
+    if (!virar && !proximo && !anterior) return KeyEventResult.ignored;
+    final atual = _atual;
+    if (evento is KeyDownEvent && atual != null) {
+      if (virar) {
+        _virar(atual);
+      } else if (proximo) {
+        _navegar(_indice + 1);
+      } else if (_indice > 0) {
+        _navegar(_indice - 1);
+      }
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final cartoes = widget.cartoes;
-    final atual = _indice < cartoes.length ? cartoes[_indice] : null;
+    final atual = _atual;
     final tema = Theme.of(context);
     final estiloTitulo =
         tema.appBarTheme.titleTextStyle ?? tema.textTheme.titleLarge!;
@@ -123,32 +164,44 @@ class _BaralhoState extends State<Baralho> {
     final escala = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.34);
     double linha(TextStyle estilo) =>
         escala.scale(estilo.fontSize!) * (estilo.height ?? 1.2);
-    return Scaffold(
-      appBar: CabecalhoCentral(
-        AppBar(
-          toolbarHeight: math.max(
-            kToolbarHeight,
-            linha(estiloTitulo) + linha(estiloPosicao) + 8,
-          ),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(widget.titulo, maxLines: 1, overflow: TextOverflow.ellipsis),
-              if (atual != null)
+    // Sem entrar no Tab nem no leitor de tela: só recebe as teclas que sobem pelo baralho.
+    return Focus(
+      debugLabel: 'Baralho',
+      autofocus: true,
+      skipTraversal: true,
+      includeSemantics: false,
+      onKeyEvent: _atalho,
+      child: Scaffold(
+        appBar: CabecalhoCentral(
+          AppBar(
+            toolbarHeight: math.max(
+              kToolbarHeight,
+              linha(estiloTitulo) + linha(estiloPosicao) + 8,
+            ),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Text(
-                  widget.posicao(_indice + 1, cartoes.length),
+                  widget.titulo,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: estiloPosicao,
                 ),
-            ],
+                if (atual != null)
+                  Text(
+                    widget.posicao(_indice + 1, cartoes.length),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: estiloPosicao,
+                  ),
+              ],
+            ),
           ),
         ),
-      ),
-      body: SafeArea(
-        child: ColunaCentral(
-          child: atual == null ? _fim(tema) : _cartao(atual),
+        body: SafeArea(
+          child: ColunaCentral(
+            child: atual == null ? _fim(tema) : _cartao(atual),
+          ),
         ),
       ),
     );
@@ -180,8 +233,7 @@ class _BaralhoState extends State<Baralho> {
                     topico: widget.topicoDoCartao?.call(atual),
                     virado: virado,
                     corDaBorda: widget.corDaBorda,
-                    aoTocar: () =>
-                        setState(() => _viradoId = virado ? null : atual.id),
+                    aoTocar: () => _virar(atual),
                   ),
                 ),
                 if (canto != null)

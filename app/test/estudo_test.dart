@@ -8,6 +8,7 @@ import 'package:flipo/telas/editar_cartao.dart';
 import 'package:flipo/telas/estudo.dart';
 import 'package:flipo/telas/materias.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -358,6 +359,36 @@ void main() {
         expect(chamadas(), isEmpty);
       },
     );
+
+    testWidgets('os atalhos de teclado valem na sessão e não chegam a ela '
+        'com a edição por cima', (tester) async {
+      await abrirEstudo(tester, () => json(200, [cartao(1), cartao(2)]));
+      Future<void> tecla(LogicalKeyboardKey tecla) async {
+        await tester.sendKeyEvent(tecla);
+        await tester.pumpAndSettle();
+      }
+
+      // O baralho entra depois do carregamento e já recebe as teclas.
+      await tecla(LogicalKeyboardKey.space);
+      expect(find.text('Resposta 1'), findsOneWidget);
+      await tecla(LogicalKeyboardKey.space);
+
+      await tocar(tester, editar);
+      // Sem nada focado na edição, e depois com o campo da pergunta focado.
+      await tecla(LogicalKeyboardKey.space);
+      await tocar(tester, find.widgetWithText(TextFormField, 'Pergunta 1'));
+      await tecla(LogicalKeyboardKey.arrowRight);
+      await tecla(LogicalKeyboardKey.arrowLeft);
+      await tecla(LogicalKeyboardKey.space);
+      expect(find.byType(TelaEditarCartao), findsOneWidget);
+
+      await tocar(tester, find.byType(BackButton));
+      expect(find.text('cartão 1 de 2'), findsOneWidget);
+      expect(find.text('Pergunta 1'), findsOneWidget);
+      await tecla(LogicalKeyboardKey.arrowRight);
+      expect(find.text('cartão 2 de 2'), findsOneWidget);
+      expect(chamadas(), isEmpty);
+    });
 
     testWidgets('o lápis é um botão à parte do cartão, com rótulo para o '
         'leitor de tela', (tester) async {
