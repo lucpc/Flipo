@@ -63,7 +63,8 @@ class _Item {
 /// (ou "Salvar" na edição) grava o cartão na hora, e ele sai da lista; com 2 ou mais pendentes,
 /// "Aceitar pendentes (N)" grava todos eles de uma vez. Descartar tira o cartão da lista sem
 /// salvar. Cada uma dessas ações mostra um aviso com "Desfazer": o de um aceite apaga o cartão e o
-/// devolve à lista como pendente; o de um descarte o devolve como pendente.
+/// devolve à lista como pendente; o de um descarte o devolve como pendente. Nas sugestões da IA,
+/// "Restaurar descartados (N)" devolve todos os descartados de uma vez, também pendentes.
 ///
 /// Sem pendentes e sem nada no ar, a Revisão acabou: volta sozinha quando o aviso da última ação
 /// sai, para o "Desfazer" dela valer até lá. Fecha com o [FimDaRevisao]. Voltar com pendentes
@@ -98,6 +99,11 @@ class _TelaRevisaoState extends State<TelaRevisao> {
   final _mensageiro = GlobalKey<ScaffoldMessengerState>();
   // O aviso na tela agora; null se não há nenhum.
   Object? _avisoAtual;
+  // O aviso do último descarte, enquanto é o da tela ou até outro tomar o lugar dele.
+  Object? _avisoDeDescarte;
+  // Só as sugestões da IA têm "Restaurar descartados": a criação manual tem um cartão só, e o
+  // "Desfazer" do aviso basta.
+  late final _dasIa = _itens.every((i) => i.sugestao.origem == 'ia');
 
   int _contar(bool Function(_Estado) teste) =>
       _itens.where((i) => teste(i.estado)).length;
@@ -208,7 +214,7 @@ class _TelaRevisaoState extends State<TelaRevisao> {
   void _descartar(_Item item) {
     if (item.estado != _Estado.pendente) return;
     setState(() => item.estado = _Estado.descartado);
-    _avisar(
+    _avisoDeDescarte = _avisar(
       item.sugestao.origem == 'ia'
           ? 'Sugestão descartada'
           : 'Cartão descartado',
@@ -220,12 +226,26 @@ class _TelaRevisaoState extends State<TelaRevisao> {
     );
   }
 
-  /// Mostra o aviso [texto], com "Desfazer" se houver [desfazer]. O aviso anterior é substituído,
-  /// mesmo se ainda estiver saindo (senão fica na fila), e o que ele oferecia desfazer fica como
-  /// está. Quando o aviso sai, a Revisão pode ter acabado.
-  void _avisar(String texto, {VoidCallback? desfazer}) {
+  /// Devolve todos os descartados à lista, no mesmo lugar, pendentes. Nada foi salvo, então não
+  /// há requisição. O aviso de um descarte sai junto: o "Desfazer" dele não teria mais o que
+  /// desfazer.
+  void _restaurarDescartados() {
+    setState(() {
+      for (final i in _itens) {
+        if (i.estado == _Estado.descartado) i.estado = _Estado.pendente;
+      }
+    });
+    if (_avisoAtual != null && _avisoAtual == _avisoDeDescarte) {
+      _mensageiro.currentState?.hideCurrentSnackBar();
+    }
+  }
+
+  /// Mostra o aviso [texto], com "Desfazer" se houver [desfazer], e o devolve. O aviso anterior é
+  /// substituído, mesmo se ainda estiver saindo (senão fica na fila), e o que ele oferecia desfazer
+  /// fica como está. Quando o aviso sai, a Revisão pode ter acabado.
+  Object? _avisar(String texto, {VoidCallback? desfazer}) {
     final mensageiro = _mensageiro.currentState;
-    if (mensageiro == null) return;
+    if (mensageiro == null) return null;
     mensageiro.clearSnackBars();
     final aviso = mensageiro.showSnackBar(
       SnackBar(
@@ -244,6 +264,7 @@ class _TelaRevisaoState extends State<TelaRevisao> {
       _avisoAtual = null;
       _voltarSeAcabou();
     });
+    return aviso;
   }
 
   /// Sem pendentes, sem nada no ar e sem aviso na tela, volta sozinha para a origem. Por cima
@@ -321,6 +342,7 @@ class _TelaRevisaoState extends State<TelaRevisao> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final pendentes = _contar((e) => e == _Estado.pendente);
+    final descartados = _dasIa ? _contar((e) => e == _Estado.descartado) : 0;
     return PopScope<FimDaRevisao>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -342,16 +364,29 @@ class _TelaRevisaoState extends State<TelaRevisao> {
                       style: _textoDeApoio(tema),
                     ),
                   ),
-                  if (pendentes >= 2)
+                  if (pendentes >= 2 || descartados >= 1)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: OutlinedButton.icon(
-                          onPressed: _aceitarPendentes,
-                          icon: const Icon(Icons.done_all),
-                          label: Text('Aceitar pendentes ($pendentes)'),
-                        ),
+                      // Quebra a linha quando os dois não cabem (celular estreito, texto grande).
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (pendentes >= 2)
+                            OutlinedButton.icon(
+                              onPressed: _aceitarPendentes,
+                              icon: const Icon(Icons.done_all),
+                              label: Text('Aceitar pendentes ($pendentes)'),
+                            ),
+                          if (descartados >= 1)
+                            OutlinedButton.icon(
+                              onPressed: _restaurarDescartados,
+                              icon: const Icon(Icons.restore),
+                              label: Text(
+                                'Restaurar descartados ($descartados)',
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   Expanded(

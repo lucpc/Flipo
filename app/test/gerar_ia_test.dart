@@ -520,6 +520,35 @@ void main() {
     expect(find.text('2 ativos'), findsOneWidget);
   });
 
+  testWidgets('"Restaurar descartados" devolve as sugestões descartadas sem '
+      'nenhuma requisição', (tester) async {
+    await abrirGerarIa(tester, {gerarIa: sugestoes});
+    await preencher(tester);
+    await tester.tap(botao('Gerar sugestões'));
+    await tester.pumpAndSettle();
+
+    for (final pergunta in ['Pergunta 1', 'Pergunta 2']) {
+      final descartar = find.descendant(
+        of: find.ancestor(of: find.text(pergunta), matching: find.byType(Card)),
+        matching: find.text('Descartar'),
+      );
+      await tester.ensureVisible(descartar);
+      await tester.pumpAndSettle();
+      await tester.tap(descartar);
+      await tester.pumpAndSettle();
+    }
+    final antes = requisicoes.length;
+
+    await tester.tap(find.text('Restaurar descartados (2)'));
+    await tester.pumpAndSettle();
+
+    expect(requisicoes, hasLength(antes));
+    expect(corposDe(lote), isEmpty);
+    expect(find.text('3 pendentes'), findsOneWidget);
+    expect(find.text('Pergunta 1'), findsOneWidget);
+    expect(find.text('Pergunta 2'), findsOneWidget);
+  });
+
   for (final (status, mensagem) in [
     (502, 'A IA não conseguiu gerar os cartões desta vez. Tente de novo.'),
     (504, 'A IA não conseguiu gerar os cartões desta vez. Tente de novo.'),

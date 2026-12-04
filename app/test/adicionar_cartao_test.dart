@@ -288,6 +288,8 @@ void main() {
       expect(find.text('Revisar cartão (1)'), findsOneWidget);
       expect(find.text('1 descartado'), findsOneWidget);
       expect(find.text('Cartão descartado'), findsOneWidget);
+      // Um cartão só: o "Desfazer" do aviso basta.
+      expect(find.textContaining('Restaurar descartados'), findsNothing);
 
       await tester.tap(find.text('Desfazer'));
       await tester.pumpAndSettle();
@@ -1011,6 +1013,116 @@ void main() {
       expect(find.text('Pergunta 1'), findsNothing);
       expect(find.text('1 descartado · 1 pendente'), findsOneWidget);
       expect(fechou, isFalse);
+    });
+
+    final restaurar = find.textContaining('Restaurar descartados');
+
+    testWidgets('"Restaurar descartados" aparece com 1 ou mais descartados e '
+        'devolve todos pendentes, no mesmo lugar, sem requisição, tirando o '
+        'aviso do descarte', (tester) async {
+      await abrirRevisao(tester, [
+        sugestao('1'),
+        sugestao('2'),
+        sugestao('3'),
+        sugestao('4'),
+      ]);
+      final perguntas = [
+        'Pergunta 1',
+        'Pergunta 2',
+        'Pergunta 3',
+        'Pergunta 4',
+      ];
+      final antes = topos(tester, perguntas);
+      expect(restaurar, findsNothing);
+
+      await tocar(tester, 'Pergunta 1', 'Descartar');
+      expect(find.text('Restaurar descartados (1)'), findsOneWidget);
+      await tocar(tester, 'Pergunta 3', 'Descartar');
+      expect(find.text('Restaurar descartados (2)'), findsOneWidget);
+      expect(find.text('2 descartados · 2 pendentes'), findsOneWidget);
+      expect(find.text('Sugestão descartada'), findsOneWidget);
+
+      await tester.tap(find.text('Restaurar descartados (2)'));
+      await tester.pumpAndSettle();
+
+      expect(estadoDe('Pergunta 1', 'pendente'), findsOneWidget);
+      expect(estadoDe('Pergunta 3', 'pendente'), findsOneWidget);
+      expect(topos(tester, perguntas), antes);
+      expect(find.text('4 pendentes'), findsOneWidget);
+      expect(find.text('Revisar sugestões (4)'), findsOneWidget);
+      expect(restaurar, findsNothing);
+      // O aviso do último descarte sai: o "Desfazer" dele não teria o que desfazer.
+      expect(find.byType(SnackBar), findsNothing);
+      expect(recebidos, isEmpty);
+      expect(apagados, isEmpty);
+      expect(fechou, isFalse);
+    });
+
+    testWidgets('"Restaurar descartados" não mexe nos salvos, mantém o texto '
+        'editado e não tira o aviso de um aceite', (tester) async {
+      await abrirRevisao(tester, [sugestao('1'), sugestao('2'), sugestao('3')]);
+      // Uma edição cuja gravação falhou fica pendente, com o texto novo.
+      falha = ApiException(500, 'Erro interno.');
+      await tocar(tester, 'Pergunta 1', 'Editar');
+      await tester.enterText(campoPergunta, 'Pergunta 1, revista');
+      await tester.tap(botao('Salvar'));
+      await tester.pumpAndSettle();
+      falha = null;
+      await tocar(tester, 'Pergunta 1, revista', 'Descartar');
+      await tocar(tester, 'Pergunta 2', 'Aceitar');
+      expect(find.text('Cartão salvo'), findsOneWidget);
+
+      await tester.tap(find.text('Restaurar descartados (1)'));
+      await tester.pumpAndSettle();
+
+      expect(estadoDe('Pergunta 1, revista', 'pendente'), findsOneWidget);
+      expect(find.text('Pergunta 2'), findsNothing);
+      expect(find.text('1 salvo · 2 pendentes'), findsOneWidget);
+      expect(find.text('Cartão salvo'), findsOneWidget);
+      expect(recebidos, hasLength(2));
+      expect(apagados, isEmpty);
+    });
+
+    testWidgets('sem "Restaurar descartados" na criação manual', (
+      tester,
+    ) async {
+      await abrirRevisao(tester, [
+        sugestao('1', origem: 'manual'),
+        sugestao('2', origem: 'manual'),
+      ]);
+      await tocar(tester, 'Pergunta 1', 'Descartar');
+      expect(find.text('Cartão descartado'), findsOneWidget);
+      expect(restaurar, findsNothing);
+    });
+
+    testWidgets('"Aceitar pendentes" e "Restaurar descartados" cabem num '
+        'celular de 390 px, mesmo com o texto grande', (tester) async {
+      await abrirRevisao(tester, [
+        sugestao('1'),
+        sugestao('2'),
+        sugestao('3'),
+        sugestao('4'),
+      ]);
+      await tocar(tester, 'Pergunta 1', 'Descartar');
+      tester.view.physicalSize = const Size(390, 844);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      for (final rotulo in [
+        'Aceitar pendentes (3)',
+        'Restaurar descartados (1)',
+      ]) {
+        final botao = tester.getRect(
+          find.ancestor(
+            of: find.text(rotulo),
+            matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+          ),
+        );
+        expect(botao.left, greaterThanOrEqualTo(0), reason: rotulo);
+        expect(botao.right, lessThanOrEqualTo(390), reason: rotulo);
+      }
     });
 
     testWidgets('o aviso não cobre o resumo', (tester) async {

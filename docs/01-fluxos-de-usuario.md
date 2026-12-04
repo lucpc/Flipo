@@ -146,6 +146,12 @@ a Revisão volta para a matéria quando o aviso "Cartão salvo" sai (ou na hora,
 - Com 2 ou mais pendentes, o botão "Aceitar pendentes (N)" acima da lista grava todos os
   pendentes num `lote` só, com o aviso "{N} cartões salvos" e "Desfazer", que apaga esses N e os
   devolve pendentes. Editar e descartar continuam cartão a cartão.
+- Nas sugestões da IA, com 1 ou mais descartadas, o botão "Restaurar descartados (N)", ao lado de
+  "Aceitar pendentes", devolve todas as descartadas à lista, no mesmo lugar, como pendentes (com
+  o texto editado, se tinham sido editadas), sem pedir confirmação e sem requisição: nada delas
+  foi salvo. O aviso de um descarte na tela sai junto, porque o "Desfazer" dele não teria mais o
+  que desfazer. Na criação manual o botão não aparece: com um cartão só, o "Desfazer" do aviso
+  basta. Os dois botões quebram a linha quando não cabem lado a lado.
 - Os avisos somem sozinhos (com leitor de tela, o aviso com "Desfazer" fica até ser fechado), e
   um aviso novo troca o anterior: o que ele oferecia desfazer fica como está.
 - Rodapé com o resumo ("2 salvos · 1 descartado · 2 pendentes"), que continua contando os
