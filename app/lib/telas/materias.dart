@@ -470,6 +470,7 @@ class _TelaMateriaState extends State<TelaMateria> {
                     TelaAdicionarCartao(
                       api: widget.api,
                       materiaId: _materia.id,
+                      nomeDaMateria: _materia.nome,
                     ),
                   ),
                   icon: const Icon(Icons.add),

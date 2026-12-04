@@ -14,10 +14,14 @@ class TelaAdicionarCartao extends StatelessWidget {
     super.key,
     required this.api,
     required this.materiaId,
+    required this.nomeDaMateria,
   });
 
   final ApiClient api;
   final String materiaId;
+
+  /// A matéria de destino, no texto de apoio abaixo do título da criação manual e da IA.
+  final String nomeDaMateria;
 
   /// Abre o caminho [tela] e, se ela devolver o aviso da Revisão, fecha com ele.
   Future<void> _abrir(BuildContext context, Widget tela) async {
@@ -52,7 +56,11 @@ class TelaAdicionarCartao extends StatelessWidget {
                 descricao: 'Digite a pergunta e a resposta',
                 aoTocar: () => _abrir(
                   context,
-                  _TelaCriarManual(api: api, materiaId: materiaId),
+                  _TelaCriarManual(
+                    api: api,
+                    materiaId: materiaId,
+                    nomeDaMateria: nomeDaMateria,
+                  ),
                 ),
               ),
               _Caminho(
@@ -61,7 +69,11 @@ class TelaAdicionarCartao extends StatelessWidget {
                 descricao: 'A partir de um texto colado ou de um PDF',
                 aoTocar: () => _abrir(
                   context,
-                  TelaGerarIa(api: api, materiaId: materiaId),
+                  TelaGerarIa(
+                    api: api,
+                    materiaId: materiaId,
+                    nomeDaMateria: nomeDaMateria,
+                  ),
                 ),
               ),
               Padding(
@@ -115,10 +127,15 @@ class _Caminho extends StatelessWidget {
 /// Criação manual (quadro 04a): pergunta e resposta, que seguem para a Revisão como um cartão só,
 /// já aceito (04b). Voltar da Revisão sem salvar devolve o formulário como estava.
 class _TelaCriarManual extends StatelessWidget {
-  const _TelaCriarManual({required this.api, required this.materiaId});
+  const _TelaCriarManual({
+    required this.api,
+    required this.materiaId,
+    required this.nomeDaMateria,
+  });
 
   final ApiClient api;
   final String materiaId;
+  final String nomeDaMateria;
 
   Future<void> _revisar(
     BuildContext context,
@@ -162,7 +179,7 @@ class _TelaCriarManual extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Criação manual',
+                  '$nomeDaMateria · criação manual',
                   style: tema.textTheme.bodyMedium?.copyWith(
                     color: tema.colorScheme.onSurfaceVariant,
                   ),

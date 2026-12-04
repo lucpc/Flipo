@@ -8,8 +8,8 @@ import 'adicionar_cartao.dart';
 import 'editar_cartao.dart';
 
 /// Sessão de estudo (docs/01-fluxos-de-usuario.md, seção 5, quadros 05a–05e): busca só os cartões
-/// ativos e entrega a lista ao [Baralho]. A sessão em si não grava nada: o ⋮ do cartão abre a
-/// edição (seção 6), e é ela que grava.
+/// ativos e entrega a lista ao [Baralho]. A sessão em si não grava nada: o lápis do cartão abre
+/// a edição (seção 6), e é ela que grava.
 ///
 /// Fecha devolvendo o aviso de um cartão arquivado na sessão para a tela da matéria, ou null se
 /// nenhum foi arquivado.
@@ -58,8 +58,11 @@ class _TelaEstudoState extends State<TelaEstudo> {
   Future<void> _adicionarCartao() async {
     final aviso = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) =>
-            TelaAdicionarCartao(api: widget.api, materiaId: widget.materia.id),
+        builder: (_) => TelaAdicionarCartao(
+          api: widget.api,
+          materiaId: widget.materia.id,
+          nomeDaMateria: widget.materia.nome,
+        ),
       ),
     );
     if (!mounted || aviso == null) return;
@@ -118,7 +121,7 @@ class _TelaEstudoState extends State<TelaEstudo> {
             backgroundColor: cores.surfaceContainerHighest,
             foregroundColor: cores.onSurfaceVariant,
           ),
-          icon: const Icon(Icons.more_vert),
+          icon: const Icon(Icons.edit_outlined),
         ),
       );
     }

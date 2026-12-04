@@ -137,6 +137,7 @@ void main() {
       .length;
 
   final proximo = find.text('Próximo cartão');
+  final anterior = find.text('Cartão anterior');
   final desarquivar = find.text('Desarquivar este cartão');
   final editar = find.byTooltip('Editar cartão');
   final aviso = find.text('Cartão devolvido para os ativos');
@@ -194,6 +195,12 @@ void main() {
       estilo.foregroundColor?.resolve({}),
       temaFlipo.colorScheme.onSurfaceVariant,
     );
+    // O lápis, e não o ⋮, que costuma abrir um menu.
+    expect(
+      find.descendant(of: editar, matching: find.byIcon(Icons.edit_outlined)),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.more_vert), findsNothing);
     expect(
       find.descendant(
         of: find.byType(OutlinedButton),
@@ -226,6 +233,36 @@ void main() {
     expect(find.text('pergunta'), findsOneWidget);
     expect(find.text('Pergunta 2'), findsOneWidget);
     expect(find.textContaining('Pergunta 1'), findsNothing);
+    expect(avaliacao, findsNothing);
+  });
+
+  testWidgets('depois de desarquivar, "Cartão anterior" volta ao cartão de '
+      'antes do que saiu, pela pergunta', (tester) async {
+    cartoes = [cartao(1), cartao(2), cartao(3)];
+    await abrirArquivo(tester);
+    await tocar(tester, find.text('Pergunta 1'));
+    await tocar(tester, proximo);
+
+    await tocar(tester, desarquivar);
+    expect(find.text('Redes · cartão 2 de 2'), findsOneWidget);
+    expect(find.text('Pergunta 3'), findsOneWidget);
+
+    await tocar(tester, anterior);
+    expect(find.text('Redes · cartão 1 de 2'), findsOneWidget);
+    expect(find.text('pergunta'), findsOneWidget);
+    expect(find.text('Pergunta 1'), findsOneWidget);
+    expect(
+      tester
+          .widget<ButtonStyleButton>(
+            find.ancestor(
+              of: anterior,
+              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(mudancas(), ['PATCH /api/cartoes/c2/desarquivar']);
     expect(avaliacao, findsNothing);
   });
 
@@ -322,7 +359,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    // O ⋮ do mesmo cartão também espera.
+    // O lápis do mesmo cartão também espera.
     expect(
       tester
           .widget<IconButton>(
@@ -437,7 +474,7 @@ void main() {
     expect(find.text('Pergunta 2'), findsOneWidget);
   });
 
-  group('⋮ de edição', () {
+  group('lápis de edição', () {
     testWidgets('abre a edição do cartão arquivado; salvar o texto o mantém '
         'no lugar, com o texto novo', (tester) async {
       cartoes = [cartao(1), cartao(2)];

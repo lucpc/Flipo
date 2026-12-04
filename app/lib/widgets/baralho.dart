@@ -6,13 +6,15 @@ import '../api/api_client.dart';
 import 'coluna_central.dart';
 
 /// Baralho passivo (docs/01-fluxos-de-usuario.md, seções 5 e 7, quadros 05a–05e e 07a–07d):
-/// tocar no cartão vira entre pergunta e resposta, "Próximo cartão" avança e, depois do último,
-/// vem o fim. Sem avaliação de nenhum tipo: é decisão de produto fechada.
+/// tocar no cartão vira entre pergunta e resposta, "Próximo cartão" avança, "Cartão anterior"
+/// volta (desabilitado no primeiro) e, depois do último, vem o fim. Sem avaliação de nenhum tipo:
+/// é decisão de produto fechada.
 ///
 /// Serve à sessão de estudo e à revisão do Arquivo (#23), que troca o cabeçalho e a borda e põe
 /// "Desarquivar este cartão" em [acaoDoCartao]. A lista é do dono da tela: se ele tirar dela o
 /// cartão atual (ao desarquivar, arquivar ou excluir), a mesma posição passa a mostrar o próximo,
 /// pela pergunta; se era o último, vem o fim; com a lista vazia, o fim não oferece recomeçar.
+/// "Cartão anterior" volta sempre ao cartão antes deste na lista como ela está.
 /// O Arquivo também usa [aviso], para confirmar o desarquivar (quadro 07c), e [rotuloDeRecomecar].
 class Baralho extends StatefulWidget {
   const Baralho({
@@ -43,7 +45,7 @@ class Baralho extends StatefulWidget {
   /// Borda do cartão; sem ela, a discreta do tema. O Arquivo usa a terciária (íris).
   final Color? corDaBorda;
 
-  /// Canto superior direito do cartão, para o ⋮ de edição (#13). Tocar nele não vira o cartão.
+  /// Canto superior direito do cartão, para o lápis de edição (#13). Tocar nele não vira o cartão.
   final Widget Function(Cartao cartao)? cantoDoCartao;
 
   /// Ação logo abaixo do cartão, acima de "Próximo cartão". Ex.: "Desarquivar este cartão".
@@ -64,8 +66,8 @@ class _BaralhoState extends State<Baralho> {
   var _indice = 0;
   // O cartão na tela (null no fim), para segui-lo quando a lista muda.
   String? _atualId;
-  // O id, e não um bool: o cartão que chega à posição (avançando, ou porque o atual saiu da lista)
-  // começa sempre pela pergunta.
+  // O id, e não um bool: o cartão que chega à posição (avançando, voltando, ou porque o atual saiu
+  // da lista) começa sempre pela pergunta.
   String? _viradoId;
 
   @override
@@ -90,8 +92,9 @@ class _BaralhoState extends State<Baralho> {
         : null;
   }
 
-  void _recomecar() => setState(() {
-    _irPara(0);
+  // Avançar, voltar ou recomeçar: o cartão que chega começa pela pergunta, mesmo se já foi virado.
+  void _navegar(int indice) => setState(() {
+    _irPara(indice);
     _viradoId = null;
   });
 
@@ -181,11 +184,43 @@ class _BaralhoState extends State<Baralho> {
           ),
         Padding(
           padding: const EdgeInsets.all(24),
-          child: FilledButton.icon(
-            onPressed: () => setState(() => _irPara(_indice + 1)),
-            icon: const Icon(Icons.chevron_right),
-            iconAlignment: IconAlignment.end,
-            label: const Text('Próximo cartão'),
+          child: LayoutBuilder(
+            builder: (context, limites) {
+              final voltar = _indice == 0 ? null : () => _navegar(_indice - 1);
+              // Lado a lado, cada botão fica com metade da largura. Com fonte grande em tela
+              // estreita, os rótulos quebrariam no meio das palavras e empurrariam o cartão para
+              // fora da tela: "Cartão anterior" fica só com a seta, e o rótulo vai para a dica
+              // (e o leitor de tela).
+              final escala = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final compacto = limites.maxWidth / escala < 160;
+              return Row(
+                children: [
+                  if (compacto)
+                    IconButton(
+                      tooltip: 'Cartão anterior',
+                      onPressed: voltar,
+                      icon: const Icon(Icons.chevron_left),
+                    )
+                  else
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: voltar,
+                        icon: const Icon(Icons.chevron_left),
+                        label: const Text('Cartão anterior'),
+                      ),
+                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => _navegar(_indice + 1),
+                      icon: const Icon(Icons.chevron_right),
+                      iconAlignment: IconAlignment.end,
+                      label: const Text('Próximo cartão'),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ],
@@ -236,7 +271,7 @@ class _BaralhoState extends State<Baralho> {
             children: [
               if (temCartoes) ...[
                 FilledButton(
-                  onPressed: _recomecar,
+                  onPressed: () => _navegar(0),
                   child: Text(widget.rotuloDeRecomecar),
                 ),
                 const SizedBox(height: 12),

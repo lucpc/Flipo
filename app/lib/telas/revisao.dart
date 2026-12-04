@@ -51,6 +51,9 @@ class _Item {
 /// Fecha devolvendo o aviso para a tela da matéria ("N cartões salvos em Estudar cartões"), ou
 /// null se nada foi salvo.
 ///
+/// Com 2 ou mais pendentes, "Aceitar pendentes (N)" acima da lista aceita todos de uma vez; editar
+/// e descartar seguem cartão a cartão.
+///
 /// Os padrões são os das sugestões da IA (04e). A criação manual (04b) troca o cabeçalho e já
 /// abre com o cartão aceito: quem acabou de digitá-lo não precisa aceitar de novo.
 class TelaRevisao extends StatefulWidget {
@@ -100,6 +103,12 @@ class _TelaRevisaoState extends State<TelaRevisao> {
       item.estado = _Estado.editado;
     });
   }
+
+  void _aceitarPendentes() => setState(() {
+    for (final i in _itens) {
+      if (i.estado == _Estado.pendente) i.estado = _Estado.aceito;
+    }
+  });
 
   Future<void> _confirmar() async {
     final aceitos = [
@@ -170,6 +179,7 @@ class _TelaRevisaoState extends State<TelaRevisao> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final aceitos = _contar((e) => e.foiAceito);
+    final pendentes = _contar((e) => e == _Estado.pendente);
     return PopScope<String>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -186,6 +196,18 @@ class _TelaRevisaoState extends State<TelaRevisao> {
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                   child: Text(widget.lembrete, style: _textoDeApoio(tema)),
                 ),
+                if (pendentes >= 2)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        onPressed: _salvando ? null : _aceitarPendentes,
+                        icon: const Icon(Icons.done_all),
+                        label: Text('Aceitar pendentes ($pendentes)'),
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.all(16),

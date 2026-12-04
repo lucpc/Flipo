@@ -31,7 +31,9 @@ These were considered and deliberately rejected. Do not reintroduce them as "imp
 
 - AI card generation must never persist directly. The flow is always:
   `gerar-ia` (suggestion, no write) → user review (accept/edit/discard each card) →
-  `lote` (persistence of only what the user approved).
+  `lote` (persistence of only what the user approved). A deliberate bulk "Aceitar pendentes" in
+  the review is allowed (issue #81): it only changes local state, and nothing is saved before
+  "Confirmar revisão".
 - `POST .../cartoes/gerar-ia` must not write to the database under any circumstance, including
   error-recovery or retry paths.
 - Generated cards are marked `origem = "ia"`; manually created cards `origem = "manual"`. Do not

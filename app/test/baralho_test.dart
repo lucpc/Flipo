@@ -16,6 +16,7 @@ void main() {
   final rotulo = find.text('pergunta');
   final rotuloResposta = find.text('resposta');
   final proximo = find.text('Próximo cartão');
+  final anterior = find.text('Cartão anterior');
   final estudarDeNovo = find.text('Estudar de novo');
   final fim = find.text('Fim do Arquivo');
 
@@ -238,13 +239,13 @@ void main() {
       canto: (atual) => IconButton(
         tooltip: 'Editar ${atual.pergunta}',
         onPressed: () => tocados.add(atual.id),
-        icon: const Icon(Icons.more_vert),
+        icon: const Icon(Icons.edit_outlined),
       ),
     );
     final cartaoNaTela = tester.getRect(
       find.ancestor(of: rotulo, matching: find.byType(Material)).first,
     );
-    final canto = tester.getRect(find.byIcon(Icons.more_vert));
+    final canto = tester.getRect(find.byIcon(Icons.edit_outlined));
     expect(cartaoNaTela.contains(canto.topLeft), isTrue);
     expect(canto.left, greaterThan(cartaoNaTela.center.dx));
     expect(canto.bottom, lessThan(cartaoNaTela.center.dy));
@@ -255,6 +256,117 @@ void main() {
     expect(rotulo, findsOneWidget);
     await tocar(tester, proximo);
     expect(find.byTooltip('Editar Pergunta b'), findsOneWidget);
+  });
+
+  bool habilitado(WidgetTester tester, Finder rotulo) =>
+      tester
+          .widget<ButtonStyleButton>(
+            find.ancestor(
+              of: rotulo,
+              matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+            ),
+          )
+          .onPressed !=
+      null;
+
+  testWidgets('"Cartão anterior" fica ao lado de "Próximo cartão", '
+      'desabilitado no primeiro cartão', (tester) async {
+    await abrirBaralho(tester, [cartao('a'), cartao('b')]);
+
+    expect(habilitado(tester, anterior), isFalse);
+    expect(habilitado(tester, proximo), isTrue);
+    final ladoA = tester.getRect(anterior);
+    final ladoB = tester.getRect(proximo);
+    expect(ladoA.right, lessThan(ladoB.left));
+    expect(ladoA.center.dy, moreOrLessEquals(ladoB.center.dy));
+
+    await tester.tap(anterior, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Redes · cartão 1 de 2'), findsOneWidget);
+
+    await tocar(tester, proximo);
+    expect(habilitado(tester, anterior), isTrue);
+  });
+
+  testWidgets('"Cartão anterior" volta ao cartão de antes, pela pergunta, '
+      'mesmo se ele foi virado', (tester) async {
+    await abrirBaralho(tester, [cartao('a'), cartao('b'), cartao('c')]);
+    await tocar(tester, find.text('Pergunta a'));
+    await tocar(tester, proximo);
+    await tocar(tester, find.text('Pergunta b'));
+
+    await tocar(tester, anterior);
+
+    expect(find.text('Redes · cartão 1 de 3'), findsOneWidget);
+    expect(rotulo, findsOneWidget);
+    expect(find.text('Pergunta a'), findsOneWidget);
+    expect(habilitado(tester, anterior), isFalse);
+    // E avançar de novo também chega pela pergunta.
+    await tocar(tester, proximo);
+    expect(find.text('Redes · cartão 2 de 3'), findsOneWidget);
+    expect(rotulo, findsOneWidget);
+    expect(find.text('Pergunta b'), findsOneWidget);
+  });
+
+  testWidgets('depois de tirar o cartão atual da lista, "Cartão anterior" '
+      'volta ao de antes na lista que restou', (tester) async {
+    await abrirBaralho(tester, [
+      cartao('a'),
+      cartao('b'),
+      cartao('c'),
+    ], comAcao: true);
+    await tocar(tester, proximo);
+
+    await tocar(tester, find.text('Desarquivar este cartão'));
+    expect(find.text('Redes · cartão 2 de 2'), findsOneWidget);
+    expect(find.text('Pergunta c'), findsOneWidget);
+
+    await tocar(tester, anterior);
+    expect(find.text('Redes · cartão 1 de 2'), findsOneWidget);
+    expect(find.text('Pergunta a'), findsOneWidget);
+    expect(habilitado(tester, anterior), isFalse);
+  });
+
+  testWidgets('tirar o primeiro cartão da lista deixa "Cartão anterior" '
+      'desabilitado no que veio para o lugar dele', (tester) async {
+    await abrirBaralho(tester, [cartao('a'), cartao('b')], comAcao: true);
+
+    await tocar(tester, find.text('Desarquivar este cartão'));
+
+    expect(find.text('Redes · cartão 1 de 1'), findsOneWidget);
+    expect(find.text('Pergunta b'), findsOneWidget);
+    expect(habilitado(tester, anterior), isFalse);
+  });
+
+  testWidgets('com fonte grande em tela estreita, "Cartão anterior" fica só '
+      'com a seta, e o rótulo vai para a dica', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final dica = find.byTooltip('Cartão anterior');
+
+    // No celular de referência, com fonte em dobro, o botão mantém o rótulo (a fonte
+    // dos testes é mais larga que a real: aqui só se confere que não estoura).
+    tester.view.physicalSize = const Size(390, 844);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await abrirBaralho(tester, [cartao('a'), cartao('b')]);
+    expect(tester.takeException(), isNull);
+    expect(anterior, findsOneWidget);
+    expect(dica, findsNothing);
+
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    await abrirBaralho(tester, [cartao('a'), cartao('b')]);
+    expect(tester.takeException(), isNull);
+    expect(anterior, findsNothing);
+    expect(
+      tester.widget<IconButton>(find.byType(IconButton)).onPressed,
+      isNull,
+    );
+
+    await tocar(tester, proximo);
+    await tocar(tester, dica);
+    expect(find.text('Redes · cartão 1 de 2'), findsOneWidget);
   });
 
   testWidgets('"Estudar de novo" volta à pergunta mesmo se o cartão estava '
@@ -334,10 +446,14 @@ void main() {
     final avaliacao = find.textContaining(
       RegExp('acertei|errei|como você se saiu', caseSensitive: false),
     );
-    await abrirBaralho(tester, [cartao('a')], comAcao: true);
+    await abrirBaralho(tester, [cartao('a'), cartao('b')], comAcao: true);
     expect(avaliacao, findsNothing);
     await tocar(tester, rotulo);
     expect(avaliacao, findsNothing);
+    await tocar(tester, proximo);
+    await tocar(tester, anterior);
+    expect(avaliacao, findsNothing);
+    await tocar(tester, proximo);
     await tocar(tester, proximo);
     expect(fim, findsOneWidget);
     expect(avaliacao, findsNothing);

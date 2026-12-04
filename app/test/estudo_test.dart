@@ -89,6 +89,7 @@ void main() {
   }
 
   final proximo = find.text('Próximo cartão');
+  final anterior = find.text('Cartão anterior');
   final avaliacao = find.textContaining(
     RegExp('acertei|errei|como você se saiu', caseSensitive: false),
   );
@@ -136,6 +137,34 @@ void main() {
     expect(find.text('pergunta'), findsOneWidget);
     expect(find.text('Pergunta 2'), findsOneWidget);
     expect(find.text('Resposta 2'), findsNothing);
+  });
+
+  testWidgets('"Cartão anterior", desabilitado no primeiro, volta ao cartão '
+      'de antes, pela pergunta, sem avaliação', (tester) async {
+    await abrirEstudo(tester, () => json(200, [cartao(1), cartao(2)]));
+    bool anteriorHabilitado() =>
+        tester
+            .widget<ButtonStyleButton>(
+              find.ancestor(
+                of: anterior,
+                matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+              ),
+            )
+            .onPressed !=
+        null;
+    expect(anteriorHabilitado(), isFalse);
+    await tocar(tester, find.text('Pergunta 1'));
+    await tocar(tester, proximo);
+    expect(anteriorHabilitado(), isTrue);
+
+    await tocar(tester, anterior);
+
+    expect(find.text('cartão 1 de 2'), findsOneWidget);
+    expect(find.text('pergunta'), findsOneWidget);
+    expect(find.text('Pergunta 1'), findsOneWidget);
+    expect(anteriorHabilitado(), isFalse);
+    expect(avaliacao, findsNothing);
+    expect(requisicoes.where((r) => r.method != 'GET'), isEmpty);
   });
 
   testWidgets('depois do último vem o fim; "Estudar de novo" recomeça e '
@@ -304,26 +333,39 @@ void main() {
       },
     };
 
-    testWidgets('o ⋮ abre a edição do cartão atual sem virá-lo, e voltar sem '
-        'gravar deixa a sessão no mesmo lugar', (tester) async {
-      await abrirEstudo(tester, () => json(200, [cartao(1), cartao(2)]));
-      await tocar(tester, proximo);
+    testWidgets(
+      'o lápis abre a edição do cartão atual sem virá-lo, e voltar sem '
+      'gravar deixa a sessão no mesmo lugar',
+      (tester) async {
+        await abrirEstudo(tester, () => json(200, [cartao(1), cartao(2)]));
+        await tocar(tester, proximo);
 
-      await tocar(tester, editar);
+        await tocar(tester, editar);
 
-      expect(find.byType(TelaEditarCartao), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, 'Pergunta 2'), findsOneWidget);
-      await tocar(tester, find.byType(BackButton));
-      expect(find.text('cartão 2 de 2'), findsOneWidget);
-      expect(find.text('pergunta'), findsOneWidget);
-      expect(find.text('Pergunta 2'), findsOneWidget);
-      expect(chamadas(), isEmpty);
-    });
+        expect(find.byType(TelaEditarCartao), findsOneWidget);
+        expect(
+          find.widgetWithText(TextFormField, 'Pergunta 2'),
+          findsOneWidget,
+        );
+        await tocar(tester, find.byType(BackButton));
+        expect(find.text('cartão 2 de 2'), findsOneWidget);
+        expect(find.text('pergunta'), findsOneWidget);
+        expect(find.text('Pergunta 2'), findsOneWidget);
+        expect(chamadas(), isEmpty);
+      },
+    );
 
-    testWidgets('o ⋮ é um botão à parte do cartão, com rótulo para o leitor '
-        'de tela', (tester) async {
+    testWidgets('o lápis é um botão à parte do cartão, com rótulo para o '
+        'leitor de tela', (tester) async {
       final semantica = tester.ensureSemantics();
       await abrirEstudo(tester, () => json(200, [cartao(1)]));
+
+      // O lápis, e não o ⋮, que costuma abrir um menu.
+      expect(
+        find.descendant(of: editar, matching: find.byIcon(Icons.edit_outlined)),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.more_vert), findsNothing);
 
       expect(
         tester.getSemantics(editar),
