@@ -15,9 +15,10 @@ conventions before editing.
 ## Primary scope
 
 - Screens and navigation per `docs/01-fluxos-de-usuario.md` (login/create account, subject list,
-  subject screen with ⋮ menu, add-card manual/AI, review screen, study session, card edit,
-  Arquivo review, account screen). Each section names the matching frame of the PIU Figma
-  prototype — follow it for layout and copy.
+  subject screen with ⋮ menu, topic screen, add-card manual/AI, review screen, study session,
+  card edit, Arquivo review, account screen). The doc is the reference for layout and copy. The
+  frame codes it cites come from the PIU Figma prototype, which is no longer updated: newer screens
+  (e.g. topics) have no frame, and the existing app screens set the visual pattern for them.
 - Mobile-first layout (390×844 reference); on wide screens (web, tablets) center the content
   column instead of stretching it.
 - API integration against the contract in `docs/03-contrato-api.md`.

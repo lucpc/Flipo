@@ -82,6 +82,14 @@ desenho do protótipo de PIU, Criar conta, tela de Conta com Excluir conta, apos
 **Ordem:** vem antes do restante do E4 — as telas novas já nascem no Flutter.
 [Milestone](https://github.com/lucpc/Flipo/milestone/9) · issues `epic:E9`
 
+## Épico 10 — Tópicos dentro da matéria
+
+Um nível opcional de tópico na matéria (em "Processos de Software": RUP, XP, Scrum), com cada
+cartão num lugar só. Veio depois do projeto de PIU e revê a decisão 9 do `CLAUDE.md`, que antes
+deixava a matéria como única organização. Tabela `topicos` e `cartoes.topico_id`, endpoints de
+tópico e de mover cartão, telas de tópico e seletor de destino no app.
+[Milestone](https://github.com/lucpc/Flipo/milestone/10) · issues `epic:E10`
+
 ---
 
 ## Convenções de processo
@@ -110,7 +118,7 @@ docs(backlog): marca épico 3 como concluído
 ```
 
 - Tipo obrigatório: `feat`, `fix`, `chore`, `docs`, `refactor` ou `test`.
-- Escopo entre parênteses referencia o épico (`E0`-`E8`) quando a tarefa pertence a um; use um
+- Escopo entre parênteses referencia o épico (`E0`-`E10`) quando a tarefa pertence a um; use um
   escopo descritivo (`docs`, `deps`) quando não pertencer.
 - Mensagem no imperativo, minúscula, sem ponto final — a mesma convenção do título de PR.
 - Squash merge no PR: o título do squash vira o commit em `main`, então ele também segue esse

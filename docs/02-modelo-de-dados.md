@@ -5,7 +5,9 @@
 ```mermaid
 erDiagram
   USUARIOS ||--o{ MATERIAS : possui
+  MATERIAS ||--o{ TOPICOS : divide
   MATERIAS ||--o{ CARTOES : contem
+  TOPICOS |o--o{ CARTOES : agrupa
   USUARIOS ||--o{ CHAVES_API : configura
   USUARIOS {
     uuid id PK
@@ -20,9 +22,16 @@ erDiagram
     string nome
     timestamp criado_em
   }
+  TOPICOS {
+    uuid id PK
+    uuid materia_id FK
+    string nome
+    timestamp criado_em
+  }
   CARTOES {
     uuid id PK
     uuid materia_id FK
+    uuid topico_id FK
     string pergunta
     string resposta
     string origem
@@ -59,11 +68,28 @@ erDiagram
 Sem limite de quantidade de matérias por usuário (diferente do protótipo original, que tinha
 `MAX_MATERIAS = 5` por limitação de canvas).
 
+### Topico
+| Campo | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK |
+| materia_id | uuid | FK → Materia, `ON DELETE CASCADE`. O tópico pertence ao usuário da matéria |
+| nome | string | |
+| criado_em | timestamp | |
+
+Divide uma matéria em partes (em "Processos de Software": RUP, XP, Scrum). É opcional e tem um
+nível só: não existe tópico dentro de tópico. Precisa de `UNIQUE (id, materia_id)` para servir de
+alvo da chave composta do cartão (abaixo).
+
+Apagar um tópico nunca apaga cartões: o serviço passa os cartões dele para a matéria
+(`topico_id = null`) e apaga o tópico na mesma transação. Apagar a matéria apaga os tópicos e os
+cartões em cascata, como hoje.
+
 ### Cartao
 | Campo | Tipo | Notas |
 |---|---|---|
 | id | uuid | PK |
 | materia_id | uuid | FK → Materia |
+| topico_id | uuid | opcional. `null` = o cartão fica direto na matéria, sem tópico. Chave composta `(topico_id, materia_id)` → `topicos (id, materia_id)`, para o banco garantir que o tópico é da mesma matéria do cartão |
 | pergunta | text | |
 | resposta | text | |
 | origem | string | `manual` ou `ia`. Usar `CHECK` constraint, não enum nativo do Postgres (mais fácil de evoluir sem `ALTER TYPE`) |
