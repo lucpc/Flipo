@@ -250,7 +250,9 @@ class _TelaRevisaoState extends State<TelaRevisao> {
       child: ScaffoldMessenger(
         key: _mensageiro,
         child: Scaffold(
-          appBar: AppBar(title: Text('${widget.titulo} (${_itens.length})')),
+          appBar: CabecalhoCentral(
+            AppBar(title: Text('${widget.titulo} (${_itens.length})')),
+          ),
           body: SafeArea(
             child: ColunaCentral(
               child: Column(
@@ -465,7 +467,7 @@ class _TelaEditarSugestao extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Editar cartão')),
+      appBar: CabecalhoCentral(AppBar(title: const Text('Editar cartão'))),
       body: SafeArea(
         child: ColunaCentral(
           child: SingleChildScrollView(

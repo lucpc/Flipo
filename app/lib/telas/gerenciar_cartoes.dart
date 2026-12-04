@@ -95,7 +95,9 @@ class _TelaGerenciarCartoesState extends State<TelaGerenciarCartoes> {
         if (!didPop) Navigator.of(context).pop(_aviso);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Gerenciar cartões')),
+        appBar: CabecalhoCentral(
+          AppBar(title: const Text('Gerenciar cartões')),
+        ),
         body: SafeArea(
           child: ColunaCentral(
             child: Column(

@@ -437,50 +437,52 @@ class _TelaMateriaState extends State<TelaMateria> {
     final erro = _erro;
     final topicos = _topicos ?? const <Topico>[];
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_materia.nome),
-        actions: [
-          PopupMenuButton<VoidCallback>(
-            tooltip: 'Mais opções',
-            onSelected: (acao) => acao(),
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: _editar,
-                child: const ListTile(
-                  leading: Icon(Icons.edit_outlined),
-                  title: Text('Editar matéria'),
-                ),
-              ),
-              PopupMenuItem(
-                value: () => _abrirTela(
-                  TelaGerenciarCartoes(
-                    api: widget.api,
-                    materia: _materia,
-                    topicos: topicos,
+      appBar: CabecalhoCentral(
+        AppBar(
+          title: Text(_materia.nome),
+          actions: [
+            PopupMenuButton<VoidCallback>(
+              tooltip: 'Mais opções',
+              onSelected: (acao) => acao(),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: _editar,
+                  child: const ListTile(
+                    leading: Icon(Icons.edit_outlined),
+                    title: Text('Editar matéria'),
                   ),
                 ),
-                child: const ListTile(
-                  leading: Icon(Icons.view_list_outlined),
-                  title: Text('Gerenciar cartões'),
+                PopupMenuItem(
+                  value: () => _abrirTela(
+                    TelaGerenciarCartoes(
+                      api: widget.api,
+                      materia: _materia,
+                      topicos: topicos,
+                    ),
+                  ),
+                  child: const ListTile(
+                    leading: Icon(Icons.view_list_outlined),
+                    title: Text('Gerenciar cartões'),
+                  ),
                 ),
-              ),
-              // Ação destrutiva, separada das outras (quadro 03a).
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                value: _apagar,
-                child: ListTile(
-                  leading: const Icon(Icons.close),
-                  title: const Text('Apagar matéria'),
-                  iconColor: tema.colorScheme.error,
-                  // O love puro não dá contraste para texto sobre o menu; o do texto de erro dá.
-                  textColor:
-                      tema.inputDecorationTheme.errorStyle?.color ??
-                      tema.colorScheme.error,
+                // Ação destrutiva, separada das outras (quadro 03a).
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: _apagar,
+                  child: ListTile(
+                    leading: const Icon(Icons.close),
+                    title: const Text('Apagar matéria'),
+                    iconColor: tema.colorScheme.error,
+                    // O love puro não dá contraste para texto sobre o menu; o do texto de erro dá.
+                    textColor:
+                        tema.inputDecorationTheme.errorStyle?.color ??
+                        tema.colorScheme.error,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
       body: SafeArea(
         child: ColunaCentral(
@@ -745,52 +747,54 @@ class _TelaTopicoState extends State<TelaTopico> {
     double linha(TextStyle estilo) =>
         escala.scale(estilo.fontSize!) * (estilo.height ?? 1.2);
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: math.max(
-          kToolbarHeight,
-          linha(estiloTitulo) + linha(estiloMateria) + 8,
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              widget.materia.nome,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: estiloMateria,
-            ),
-            Text(_topico.nome, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ],
-        ),
-        actions: [
-          PopupMenuButton<VoidCallback>(
-            tooltip: 'Mais opções',
-            onSelected: (acao) => acao(),
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: _renomear,
-                child: const ListTile(
-                  leading: Icon(Icons.edit_outlined),
-                  title: Text('Renomear tópico'),
-                ),
+      appBar: CabecalhoCentral(
+        AppBar(
+          toolbarHeight: math.max(
+            kToolbarHeight,
+            linha(estiloTitulo) + linha(estiloMateria) + 8,
+          ),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.materia.nome,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: estiloMateria,
               ),
-              // Ação destrutiva, separada da outra, como na matéria.
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                value: _apagar,
-                child: ListTile(
-                  leading: const Icon(Icons.close),
-                  title: const Text('Apagar tópico'),
-                  iconColor: tema.colorScheme.error,
-                  textColor:
-                      tema.inputDecorationTheme.errorStyle?.color ??
-                      tema.colorScheme.error,
-                ),
-              ),
+              Text(_topico.nome, maxLines: 1, overflow: TextOverflow.ellipsis),
             ],
           ),
-        ],
+          actions: [
+            PopupMenuButton<VoidCallback>(
+              tooltip: 'Mais opções',
+              onSelected: (acao) => acao(),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: _renomear,
+                  child: const ListTile(
+                    leading: Icon(Icons.edit_outlined),
+                    title: Text('Renomear tópico'),
+                  ),
+                ),
+                // Ação destrutiva, separada da outra, como na matéria.
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: _apagar,
+                  child: ListTile(
+                    leading: const Icon(Icons.close),
+                    title: const Text('Apagar tópico'),
+                    iconColor: tema.colorScheme.error,
+                    textColor:
+                        tema.inputDecorationTheme.errorStyle?.color ??
+                        tema.colorScheme.error,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
       body: SafeArea(
         child: ColunaCentral(

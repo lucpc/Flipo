@@ -350,8 +350,8 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(_gerando ? 'Gerando sugestões' : 'Gerar com IA'),
+        appBar: CabecalhoCentral(
+          AppBar(title: Text(_gerando ? 'Gerando sugestões' : 'Gerar com IA')),
         ),
         body: SafeArea(
           child: ColunaCentral(

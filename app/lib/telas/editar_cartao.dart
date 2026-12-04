@@ -272,7 +272,7 @@ class _TelaEditarCartaoState extends State<TelaEditarCartao> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Editar cartão')),
+        appBar: CabecalhoCentral(AppBar(title: const Text('Editar cartão'))),
         body: SafeArea(
           child: ColunaCentral(
             child: SingleChildScrollView(

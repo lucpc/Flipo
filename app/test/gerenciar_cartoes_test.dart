@@ -5,6 +5,7 @@ import 'package:flipo/api/api_client.dart';
 import 'package:flipo/telas/editar_cartao.dart';
 import 'package:flipo/telas/gerenciar_cartoes.dart';
 import 'package:flipo/theme.dart';
+import 'package:flipo/widgets/coluna_central.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -196,6 +197,57 @@ void main() {
         isSemantics(isHeader: true),
       );
       semantica.dispose();
+    });
+
+    testWidgets('em tela larga, com a lista rolada por baixo, o fundo do '
+        'cabeçalho muda de cor junto, na largura toda', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await abrir(
+        tester,
+        ativos: () => json(200, [for (var n = 1; n <= 40; n++) cartao(n)]),
+      );
+
+      // O Material que pinta o fundo da barra, e a cor que ele pinta (com a tinta da elevação).
+      final fundo = find
+          .descendant(of: find.byType(AppBar), matching: find.byType(Material))
+          .first;
+      Color cor() {
+        final material = tester.widget<Material>(fundo);
+        return ElevationOverlay.applySurfaceTint(
+          material.color!,
+          material.surfaceTintColor,
+          material.elevation,
+        );
+      }
+
+      // Uma faixa à parte atrás da barra não acompanharia a cor dela: é o mesmo fundo que ocupa
+      // a largura toda, antes e depois de rolar, com o conteúdo na coluna.
+      void fundoNaLarguraToda() {
+        expect(tester.getRect(fundo).width, 1280);
+        expect(
+          find.descendant(
+            of: find.byType(CabecalhoCentral),
+            matching: find.byType(ColoredBox),
+          ),
+          findsNothing,
+        );
+        expect(
+          tester.getRect(find.byType(NavigationToolbar)).width,
+          ColunaCentral.larguraMaxima,
+        );
+      }
+
+      fundoNaLarguraToda();
+      final parada = cor();
+
+      await tester.drag(find.text('Pergunta 3'), const Offset(0, -400));
+      await tester.pumpAndSettle();
+
+      // Rolada por baixo, a barra muda de cor (a tinta do Material 3), e o fundo todo muda junto.
+      expect(cor(), isNot(parada));
+      fundoNaLarguraToda();
     });
 
     testWidgets('sem arquivados, só o grupo dos ativos', (tester) async {

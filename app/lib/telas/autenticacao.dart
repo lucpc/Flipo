@@ -228,7 +228,7 @@ class _TelaCriarContaState extends State<TelaCriarConta> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Criar conta')),
+      appBar: CabecalhoCentral(AppBar(title: const Text('Criar conta'))),
       body: SafeArea(
         child: ColunaCentral(
           child: SingleChildScrollView(
