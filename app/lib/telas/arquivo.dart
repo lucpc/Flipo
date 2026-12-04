@@ -13,7 +13,7 @@ import 'editar_cartao.dart';
 /// Revisão do Arquivo (docs/01-fluxos-de-usuario.md, seção 7, quadros 07a–07d): busca só os
 /// cartões arquivados e entrega a lista ao [Baralho], como a sessão de estudo. "Desarquivar este
 /// cartão" devolve o cartão atual aos ativos e o tira do baralho; é sempre um toque deliberado,
-/// cartão a cartão. Pelo ⋮ se abre a edição, de onde também se exclui o cartão.
+/// cartão a cartão. Pelo lápis se abre a edição, de onde também se exclui o cartão.
 class TelaArquivo extends StatefulWidget {
   const TelaArquivo({super.key, required this.api, required this.materia});
 
@@ -149,7 +149,7 @@ class _TelaArquivoState extends State<TelaArquivo> {
         backgroundColor: cores.surfaceContainerHighest,
         foregroundColor: cores.onSurfaceVariant,
       ),
-      icon: const Icon(Icons.more_vert),
+      icon: const Icon(Icons.edit_outlined),
     );
   }
 

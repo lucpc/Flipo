@@ -54,17 +54,21 @@ class _PdfGrandeDemais implements Exception {
 /// (04d). O texto do PDF vai para o campo, onde o usuário o lê e corta antes de gerar. As
 /// sugestões seguem para a Revisão, que só grava (pelo `lote`) o que o usuário aceitar. Fecha
 /// devolvendo o aviso da Revisão para a tela da matéria; sem salvar, o usuário volta a este
-/// formulário como o deixou.
+/// formulário como o deixou. Sair com texto no campo pede confirmação, porque o texto se perde.
 class TelaGerarIa extends StatefulWidget {
   const TelaGerarIa({
     super.key,
     required this.api,
     required this.materiaId,
+    required this.nomeDaMateria,
     this.escolherPdf = _escolherPdfDoAparelho,
   });
 
   final ApiClient api;
   final String materiaId;
+
+  /// A matéria de destino, no texto de apoio abaixo do título.
+  final String nomeDaMateria;
 
   /// Abre o seletor de PDF. Os testes passam o seu, para não depender do plugin.
   final Future<PdfEscolhido?> Function() escolherPdf;
@@ -256,12 +260,39 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
     _gerando = false;
   });
 
+  /// Voltar do formulário: com texto no campo, confirma antes, porque o texto se perde.
+  Future<void> _sair() async {
+    if (_texto.text.trim().isNotEmpty) {
+      final sair = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Sair sem gerar?'),
+          content: const Text('O texto do campo vai se perder.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Continuar editando'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Sair'),
+            ),
+          ],
+        ),
+      );
+      // null: fechou o diálogo tocando fora, ou um 401 fechou tudo.
+      if (sair != true || !mounted) return;
+    }
+    Navigator.of(context).pop();
+  }
+
   String _textoDoErro(Object erro) => switch (erro) {
     // 504: um proxy na frente do backend pode desistir antes dele (a geração leva até ~2 min).
     ApiException(status: 502 || 504) =>
       'A IA não conseguiu gerar os cartões desta vez. Tente de novo.',
     ApiException(status: 503) =>
-      'A geração por IA não está disponível no servidor no momento.',
+      'A geração por IA não está disponível no momento. Tente mais tarde ou '
+          'crie o cartão manualmente.',
     ApiException(status: 404) =>
       'Matéria não encontrada. Ela pode ter sido apagada.',
     _ => textoDoErro(erro),
@@ -270,9 +301,14 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
   @override
   Widget build(BuildContext context) {
     return PopScope<Object?>(
-      canPop: !_gerando,
+      canPop: !_gerando && _texto.text.trim().isEmpty,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _cancelar();
+        if (didPop) return;
+        if (_gerando) {
+          _cancelar();
+        } else {
+          _sair();
+        }
       },
       child: Scaffold(
         appBar: AppBar(
@@ -298,7 +334,8 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'A partir de um texto colado ou de um PDF',
+            '${widget.nomeDaMateria} · a partir de um texto colado ou de um '
+            'PDF',
             style: _textoDeApoio(tema),
           ),
           const SizedBox(height: 16),

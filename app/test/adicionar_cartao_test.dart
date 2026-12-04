@@ -154,7 +154,8 @@ void main() {
       await tester.tap(find.text('Criar manualmente'));
       await tester.pumpAndSettle();
       expect(find.text('Novo cartão'), findsOneWidget);
-      expect(find.text('Criação manual'), findsOneWidget);
+      // A matéria de destino, no texto de apoio.
+      expect(find.text('Redes · criação manual'), findsOneWidget);
       expect(
         find.text('Você confere o cartão na revisão antes de salvar.'),
         findsOneWidget,
@@ -414,6 +415,70 @@ void main() {
       expect(find.text('Confirmar revisão (1 cartão)'), findsOneWidget);
       expect(recebidos, isEmpty);
       semantica.dispose();
+    });
+
+    final aceitarPendentes = find.textContaining('Aceitar pendentes');
+
+    testWidgets('"Aceitar pendentes" só aparece com 2 ou mais pendentes, e '
+        'conta quantos são', (tester) async {
+      await abrirRevisao(tester, [sugestao('1'), sugestao('2'), sugestao('3')]);
+      expect(find.text('Aceitar pendentes (3)'), findsOneWidget);
+      // Acima da lista.
+      expect(
+        tester.getRect(aceitarPendentes).bottom,
+        lessThan(tester.getRect(find.text('Pergunta 1')).top),
+      );
+
+      await tocar(tester, 'Pergunta 1', 'Aceitar');
+      expect(find.text('Aceitar pendentes (2)'), findsOneWidget);
+
+      await tocar(tester, 'Pergunta 2', 'Descartar');
+      expect(aceitarPendentes, findsNothing);
+    });
+
+    testWidgets('"Aceitar pendentes" aceita só os pendentes: descartados e '
+        'editados ficam como estão', (tester) async {
+      await abrirRevisao(tester, [
+        sugestao('1'),
+        sugestao('2'),
+        sugestao('3'),
+        sugestao('4'),
+      ]);
+      await tocar(tester, 'Pergunta 1', 'Descartar');
+      await tocar(tester, 'Pergunta 2', 'Editar');
+      await tester.enterText(campoResposta, 'Resposta 2, revista');
+      await tester.tap(botao('Salvar'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Aceitar pendentes (2)'));
+      await tester.pumpAndSettle();
+
+      expect(estadoDe('Pergunta 1', 'descartado'), findsOneWidget);
+      expect(estadoDe('Pergunta 2', 'editado e aceito'), findsOneWidget);
+      expect(estadoDe('Pergunta 3', 'aceito'), findsOneWidget);
+      expect(estadoDe('Pergunta 4', 'aceito'), findsOneWidget);
+      expect(find.text('3 aceitos · 1 descartado'), findsOneWidget);
+      expect(aceitarPendentes, findsNothing);
+      // Nada é salvo antes de confirmar.
+      expect(recebidos, isEmpty);
+
+      await tester.tap(botao('Confirmar revisão (3 cartões)'));
+      await tester.pumpAndSettle();
+      expect(recebidos, [
+        [
+          ('Pergunta 2', 'Resposta 2, revista', 'ia'),
+          ('Pergunta 3', 'Resposta 3', 'ia'),
+          ('Pergunta 4', 'Resposta 4', 'ia'),
+        ],
+      ]);
+    });
+
+    testWidgets('com um pendente só, não há "Aceitar pendentes"', (
+      tester,
+    ) async {
+      await abrirRevisao(tester, [sugestao('1')]);
+      expect(find.text('1 pendente'), findsOneWidget);
+      expect(aceitarPendentes, findsNothing);
     });
 
     testWidgets('cancelar a edição não muda nada, e editar um descartado o '

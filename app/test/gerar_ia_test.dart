@@ -190,8 +190,9 @@ void main() {
   ) async {
     await abrirGerarIa(tester, {});
 
+    // A matéria de destino, no texto de apoio.
     expect(
-      find.text('A partir de um texto colado ou de um PDF'),
+      find.text('Redes · a partir de um texto colado ou de um PDF'),
       findsOneWidget,
     );
     expect(find.text('0 / 20.000'), findsOneWidget);
@@ -417,7 +418,11 @@ void main() {
   for (final (status, mensagem) in [
     (502, 'A IA não conseguiu gerar os cartões desta vez. Tente de novo.'),
     (504, 'A IA não conseguiu gerar os cartões desta vez. Tente de novo.'),
-    (503, 'A geração por IA não está disponível no servidor no momento.'),
+    (
+      503,
+      'A geração por IA não está disponível no momento. Tente mais tarde ou '
+          'crie o cartão manualmente.',
+    ),
     (404, 'Matéria não encontrada. Ela pode ter sido apagada.'),
   ]) {
     testWidgets('$status volta ao formulário preenchido, com a mensagem', (
@@ -516,6 +521,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Sair'));
+    await tester.pumpAndSettle();
     expect(find.text('Como você quer criar?'), findsOneWidget);
 
     resposta.complete(sugestoes(requisicoes.last));
@@ -524,6 +531,70 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Como você quer criar?'), findsOneWidget);
     expect(find.textContaining('Revisar sugestões'), findsNothing);
+  });
+
+  group('sair do formulário', () {
+    const pergunta = 'Sair sem gerar?';
+
+    // As saídas da tela: o voltar do AppBar e o do sistema.
+    final saidas = <String, Future<void> Function(WidgetTester)>{
+      'o voltar do AppBar': (tester) async {
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+      },
+      'o voltar do sistema': (tester) async {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      },
+    };
+
+    for (final MapEntry(key: nome, value: sair) in saidas.entries) {
+      testWidgets('com texto no campo, $nome pede confirmação; continuar '
+          'deixa o formulário como estava, sair descarta', (tester) async {
+        await abrirGerarIa(tester, {});
+        await preencher(tester);
+
+        await sair(tester);
+        expect(find.text(pergunta), findsOneWidget);
+        expect(find.text('O texto do campo vai se perder.'), findsOneWidget);
+        await tester.tap(find.text('Continuar editando'));
+        await tester.pumpAndSettle();
+        esperarFormularioPreenchido(tester);
+
+        await sair(tester);
+        await tester.tap(find.text('Sair'));
+        await tester.pumpAndSettle();
+        expect(find.text('Como você quer criar?'), findsOneWidget);
+        expect(requisicoes.where((r) => r.method == 'POST'), isEmpty);
+      });
+    }
+
+    testWidgets('com o campo vazio ou só com espaços, sai sem perguntar', (
+      tester,
+    ) async {
+      await abrirGerarIa(tester, {});
+      await tester.enterText(campoTexto, '  \n ');
+      await tester.pump();
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.text(pergunta), findsNothing);
+      expect(find.text('Como você quer criar?'), findsOneWidget);
+    });
+
+    testWidgets('fechar o diálogo tocando fora não sai', (tester) async {
+      await abrirGerarIa(tester, {});
+      await preencher(tester);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      expect(find.text(pergunta), findsNothing);
+      esperarFormularioPreenchido(tester);
+    });
   });
 
   testWidgets('401 durante a geração volta ao login', (tester) async {
@@ -583,6 +654,7 @@ void main() {
               }),
             ),
             materiaId: 'm1',
+            nomeDaMateria: 'Redes',
             escolherPdf: escolherPdf ?? escolherAula,
           ),
         ),

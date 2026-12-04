@@ -105,10 +105,12 @@ tópicos dela. O padrão é o lugar de onde o usuário veio: a matéria ("Sem t�
 Sem tópicos na matéria, o seletor não aparece.
 
 ### 4a. Criação manual (04a)
-Formulário com campo de pergunta e campo de resposta. Ao confirmar, vai direto para a
+Formulário com campo de pergunta e campo de resposta, com a matéria de destino no texto de apoio
+abaixo do título ("Redes de Computadores · criação manual"). Ao confirmar, vai direto para a
 tela de Revisão (seção 4c) com um único cartão pré-carregado (04b).
 
 ### 4b. Gerar com IA (04c, 04d)
+- A matéria de destino aparece no texto de apoio abaixo do título, como na criação manual.
 - Usuário cola um texto ou anexa um PDF. O texto do PDF é extraído e vai para o mesmo campo,
   onde o usuário o lê e corta o que não interessa antes de gerar. Se passar do limite do campo
   (20 000 caracteres), o contador avisa e o botão só ativa depois do corte. PDF digitalizado, sem
@@ -118,6 +120,9 @@ tela de Revisão (seção 4c) com um único cartão pré-carregado (04b).
 - Botão "Gerar sugestões". Enquanto a IA trabalha, uma tela de progresso avisa: "A IA está
   lendo o seu texto. Nada será salvo até você revisar cada cartão." (04d)
 - A IA retorna uma lista de sugestões (pergunta/resposta) — **nada é salvo ainda**.
+- Se a geração por IA estiver indisponível no servidor, o app avisa: "A geração por IA não está
+  disponível no momento. Tente mais tarde ou crie o cartão manualmente."
+- Sair da tela com texto no campo pede confirmação ("Sair sem gerar?"), porque o texto se perde.
 
 ### 4c. Revisão (tela comum aos dois caminhos, 04b, 04e, 04f)
 - Cabeçalho "Revisar sugestões (N)" com o lembrete "Nada foi salvo ainda — aceite, edite ou
@@ -125,6 +130,8 @@ tela de Revisão (seção 4c) com um único cartão pré-carregado (04b).
 - Cada cartão mostra o selo de origem (IA ou manual), o estado (pendente, aceito, editado e
   aceito, descartado) e três ações rápidas: aceitar, editar, descartar. Editar abre o mesmo
   formulário de edição (04f) e, ao salvar, o cartão fica "editado e aceito".
+- Com 2 ou mais pendentes, o botão "Aceitar pendentes (N)" acima da lista aceita todos de uma
+  vez. Editar e descartar continuam cartão a cartão.
 - Rodapé com o resumo ("8 aceitos · 1 descartado · 1 pendente") e o botão
   "Confirmar revisão (N cartões)", onde N é o número de aceitos.
 - Só ao confirmar a revisão os cartões aceitos são persistidos, sempre na lista de **ativos**
@@ -142,16 +149,17 @@ tela de Revisão (seção 4c) com um único cartão pré-carregado (04b).
 - Na sessão da matéria toda, o cartão de um tópico mostra o nome do tópico, discreto, acima da
   pergunta.
 - Interação: tocar no cartão vira ele (pergunta ↔ resposta), com o rótulo "pergunta" ou
-  "resposta" e a dica "toque para virar"; o botão "Próximo cartão" avança.
+  "resposta" e a dica "toque para virar"; o botão "Próximo cartão" avança e, ao lado dele,
+  "Cartão anterior" volta (desabilitado no primeiro cartão). O cartão sempre chega pela pergunta.
 - **Não há avaliação obrigatória por cartão.** O fluxo é passivo — ver e avançar, sem fricção.
-- Um ícone discreto (menu de três pontos) no canto do cartão abre a edição (seção 6) sem
-  perder o lugar na sessão.
+- Um ícone discreto de lápis no canto do cartão abre a edição (seção 6) sem perder o lugar na
+  sessão.
 - Fim da sessão (05e): "Você passou pelos cartões ativos — Sem nota, sem placar. Volte quando
   quiser.", com "Estudar de novo" (recomeça do primeiro cartão) e "Voltar para a matéria".
 
 ## 6. Edição de cartão (06a, 06b, 06c)
 
-Acessível da sessão de estudo e da revisão do Arquivo (ícone ⋮ no cartão) e da lista
+Acessível da sessão de estudo e da revisão do Arquivo (ícone de lápis no cartão) e da lista
 "Gerenciar cartões" (seção 3).
 
 Tela de edição contém:
@@ -177,16 +185,17 @@ Tela de edição contém:
 - O Arquivo é da matéria toda, com e sem tópico. O cartão de um tópico mostra o nome do tópico,
   como na sessão de estudo, e desarquivado volta para o mesmo tópico.
 - Usa apenas os cartões com `arquivado = true` e funciona como a sessão de estudo: tocar vira
-  o cartão, "Próximo cartão" avança, sem avaliação obrigatória.
+  o cartão, "Próximo cartão" avança, "Cartão anterior" volta, sem avaliação obrigatória.
 - Abaixo do cartão, logo acima de "Próximo cartão", o botão **"Desarquivar este cartão"**
   devolve o cartão para os ativos. O cartão sai do Arquivo e a revisão segue para o próximo,
   com o aviso "Cartão devolvido para os ativos" entre o cabeçalho e o cartão, que some sozinho
-  em alguns segundos (07c). Se era o último, a revisão termina.
+  em alguns segundos (07c). Se era o último, a revisão termina. Dali, "Cartão anterior" volta
+  ao cartão que vinha antes do desarquivado.
 - Fim da revisão: "Você passou pelos cartões arquivados — Sem nota, sem placar. Volte quando
   quiser.", com "Revisar de novo" (recomeça do primeiro cartão) e "Voltar para a matéria". Se o
   Arquivo ficou vazio (o último cartão foi desarquivado ou excluído), "Nenhum cartão no Arquivo —
   Os cartões desarquivados voltam para 'Estudar cartões'.", só com "Voltar para a matéria".
-- O ícone ⋮ de edição (seção 6) também está disponível aqui — é por ele que se exclui um
+- O ícone de lápis de edição (seção 6) também está disponível aqui — é por ele que se exclui um
   cartão arquivado.
 - O Arquivo serve para relembrar de vez em quando o que já foi dominado e trazer de volta o que
   foi esquecido; o foco do dia a dia continua sendo "Estudar cartões".
