@@ -407,18 +407,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Revisar sugestões (3)'), findsOneWidget);
-    expect(
-      find.text('Nada foi salvo ainda — aceite, edite ou descarte'),
-      findsOneWidget,
-    );
+    expect(find.text('Nada é salvo sem o seu Aceitar'), findsOneWidget);
     expect(find.text('IA'), findsNWidgets(3));
     expect(find.text('3 pendentes'), findsOneWidget);
     expect(find.text('Pergunta 1'), findsOneWidget);
     expect(find.text('Resposta 3'), findsOneWidget);
     expect(corposDe(lote), isEmpty);
 
-    // Voltar da Revisão sem aceitar nada devolve o formulário como estava.
+    // Voltar da Revisão sem aceitar nada (confirmando que as pendentes se perdem) devolve o
+    // formulário como estava.
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(
+      find.text('3 sugestões pendentes não serão salvas.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Sair'));
     await tester.pumpAndSettle();
     esperarFormularioPreenchido(tester);
     expect(corposDe(lote), isEmpty);
@@ -451,8 +455,8 @@ void main() {
     expect(find.text('Revisar sugestões (3)'), findsOneWidget);
   });
 
-  testWidgets('confirmar grava pelo lote só os aceitos, volta para a matéria '
-      'e mostra o aviso', (tester) async {
+  testWidgets('cada aceite grava aquele cartão pelo lote, na hora; sem '
+      'pendentes, volta para a matéria e mostra o aviso', (tester) async {
     await abrirGerarIa(tester, {gerarIa: sugestoes, lote: gravados});
     await preencher(tester);
     await tester.tap(botao('Gerar sugestões'));
@@ -474,6 +478,14 @@ void main() {
     }
 
     await tocar('Pergunta 1', 'Aceitar');
+    // Um lote com o cartão aceito, sem `origem` nem `topicoId` (a matéria não tem tópicos).
+    expect(corposDe(lote), [
+      {
+        'cartoes': [
+          {'pergunta': 'Pergunta 1', 'resposta': 'Resposta 1'},
+        ],
+      },
+    ]);
     await tocar('Pergunta 2', 'Descartar');
     await tocar('Pergunta 3', 'Editar');
     await tester.enterText(
@@ -483,23 +495,58 @@ void main() {
     await tester.tap(botao('Salvar'));
     await tester.pumpAndSettle();
 
-    await tester.tap(botao('Confirmar revisão (2 cartões)'));
-    await tester.pumpAndSettle();
-
-    // Uma geração e um lote, só com os aceitos, na ordem da tela e sem `origem`.
+    // Uma geração e um lote por aceite; a sugestão descartada não vai para nenhum.
     expect(corposDe(gerarIa), hasLength(1));
     expect(corposDe(lote), [
       {
         'cartoes': [
           {'pergunta': 'Pergunta 1', 'resposta': 'Resposta 1'},
+        ],
+      },
+      {
+        'cartoes': [
           {'pergunta': 'Pergunta 3', 'resposta': 'Resposta 3, revista'},
         ],
       },
     ]);
+    expect(find.text('2 salvos · 1 descartado'), findsOneWidget);
+
+    // Sem pendentes, a Revisão volta sozinha quando o aviso do último aceite sai.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     expect(find.byType(TelaMateria), findsOneWidget);
     expect(find.text('Como você quer criar?'), findsNothing);
     expect(find.text('2 cartões salvos em Estudar cartões'), findsOneWidget);
     expect(find.text('2 ativos'), findsOneWidget);
+  });
+
+  testWidgets('"Restaurar descartados" devolve as sugestões descartadas sem '
+      'nenhuma requisição', (tester) async {
+    await abrirGerarIa(tester, {gerarIa: sugestoes});
+    await preencher(tester);
+    await tester.tap(botao('Gerar sugestões'));
+    await tester.pumpAndSettle();
+
+    for (final pergunta in ['Pergunta 1', 'Pergunta 2']) {
+      final descartar = find.descendant(
+        of: find.ancestor(of: find.text(pergunta), matching: find.byType(Card)),
+        matching: find.text('Descartar'),
+      );
+      await tester.ensureVisible(descartar);
+      await tester.pumpAndSettle();
+      await tester.tap(descartar);
+      await tester.pumpAndSettle();
+    }
+    final antes = requisicoes.length;
+
+    await tester.tap(find.text('Restaurar descartados (2)'));
+    await tester.pumpAndSettle();
+
+    expect(requisicoes, hasLength(antes));
+    expect(corposDe(lote), isEmpty);
+    expect(find.text('3 pendentes'), findsOneWidget);
+    expect(find.text('Pergunta 1'), findsOneWidget);
+    expect(find.text('Pergunta 2'), findsOneWidget);
   });
 
   for (final (status, mensagem) in [
@@ -552,6 +599,8 @@ void main() {
     expect(find.text('Revisar sugestões (3)'), findsOneWidget);
 
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sair'));
     await tester.pumpAndSettle();
     esperarFormularioPreenchido(tester);
     expect(find.text('Não foi possível conectar ao servidor.'), findsNothing);

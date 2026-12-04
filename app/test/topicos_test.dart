@@ -554,6 +554,13 @@ void main() {
   });
 
   group('destino da criação', () {
+    /// Toca [aceitar] na Revisão e espera o aviso sair: sem pendentes, ela volta sozinha.
+    Future<void> aceitarEEsperar(WidgetTester tester, Finder aceitar) async {
+      await tocar(tester, aceitar);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('sem tópicos na matéria, a criação manual e o Gerar com IA não '
         'mostram o seletor, e o cartão vai sem topicoId', (tester) async {
       await abrirMateria(tester);
@@ -575,7 +582,7 @@ void main() {
         'R',
       );
       await tocar(tester, botao('Ir para revisão'));
-      await tocar(tester, botao('Confirmar revisão (1 cartão)'));
+      await aceitarEEsperar(tester, find.text('Aceitar'));
 
       expect(corpoDe('POST /api/materias/m1/cartoes'), {
         'pergunta': 'P',
@@ -601,7 +608,7 @@ void main() {
           'Um ciclo curto.',
         );
         await tocar(tester, botao('Ir para revisão'));
-        await tocar(tester, botao('Confirmar revisão (1 cartão)'));
+        await aceitarEEsperar(tester, find.text('Aceitar'));
       }
 
       testWidgets('pela matéria, o padrão é "Sem tópico", e a Revisão salva no '
@@ -665,8 +672,7 @@ void main() {
           'Texto sobre Scrum.',
         );
         await tocar(tester, botao('Gerar sugestões'));
-        await tocar(tester, find.text('Aceitar pendentes (2)'));
-        await tocar(tester, botao('Confirmar revisão (2 cartões)'));
+        await aceitarEEsperar(tester, find.text('Aceitar pendentes (2)'));
       }
 
       testWidgets('Gerar com IA pelo tópico tem o tópico como padrão e o manda '
@@ -697,6 +703,43 @@ void main() {
         });
         expect(find.byType(TelaTopico), findsOneWidget);
         expect(find.text('2 ativos'), findsOneWidget);
+      });
+
+      testWidgets('Gerar com IA pelo tópico: cada "Aceitar" grava só aquele '
+          'cartão, num lote com o tópico', (tester) async {
+        await abrirTopico(tester, 'Scrum');
+        await tocar(tester, botao('Adicionar cartão'));
+        await tocar(tester, find.text('Gerar com IA'));
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Texto'),
+          'Texto sobre Scrum.',
+        );
+        await tocar(tester, botao('Gerar sugestões'));
+
+        await tocar(
+          tester,
+          find.descendant(
+            of: find.ancestor(
+              of: find.text('O que é backlog?'),
+              matching: find.byType(Card),
+            ),
+            matching: find.text('Aceitar'),
+          ),
+        );
+
+        expect(mudancas(), [
+          'POST /api/materias/m1/cartoes/gerar-ia',
+          'POST /api/materias/m1/cartoes/lote',
+        ]);
+        expect(corpoDe('POST /api/materias/m1/cartoes/lote'), {
+          'topicoId': 't2',
+          'cartoes': [
+            {'pergunta': 'O que é backlog?', 'resposta': 'A lista de itens.'},
+          ],
+        });
+        // A outra sugestão continua pendente na Revisão, sem gravar nada.
+        expect(find.text('O que é sprint?'), findsOneWidget);
+        expect(find.text('1 salvo · 1 pendente'), findsOneWidget);
       });
 
       testWidgets('Gerar com IA com "Sem tópico" salva o lote direto na '

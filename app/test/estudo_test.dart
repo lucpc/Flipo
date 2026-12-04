@@ -223,7 +223,10 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), 'Pergunta 1');
     await tester.enterText(find.byType(TextField).at(1), 'Resposta 1');
     await tocar(tester, find.text('Ir para revisão'));
-    await tocar(tester, find.text('Confirmar revisão (1 cartão)'));
+    await tocar(tester, find.text('Aceitar'));
+    // Sem pendentes, a Revisão volta sozinha quando o aviso do aceite sai.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
 
     expect(find.byType(TelaAdicionarCartao), findsNothing);
     expect(find.byType(TelaEstudo), findsOneWidget);

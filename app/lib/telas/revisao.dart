@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/botao_enviar.dart';
 import '../widgets/coluna_central.dart';
 import '../widgets/formulario_cartao.dart';
 import '../widgets/mensagem_de_erro.dart';
@@ -21,197 +20,295 @@ class SugestaoDeCartao {
   final String origem;
 }
 
-/// Grava os [aceitos] (na ordem da tela) de uma vez: tudo ou nada. Se falha, lança o erro e nada
-/// foi salvo. A criação manual tem sempre um cartão só (`POST .../cartoes`); a da IA usa o
-/// `POST .../cartoes/lote`.
-typedef SalvarCartoes = Future<void> Function(List<SugestaoDeCartao> aceitos);
+/// Grava os [cartoes] (na ordem da tela) de uma vez, tudo ou nada, e devolve os ids deles na
+/// mesma ordem. Se falha, lança o erro e nada foi salvo. A criação manual tem sempre um cartão só
+/// (`POST .../cartoes`); a da IA usa o `POST .../cartoes/lote`.
+typedef SalvarCartoes =
+    Future<List<String>> Function(List<SugestaoDeCartao> cartoes);
+
+/// Apaga um cartão que a Revisão salvou (`DELETE /api/cartoes/{id}`): o "Desfazer" do aceite.
+typedef ApagarCartao = Future<void> Function(String id);
+
+/// A Revisão terminou: quem a abriu volta à matéria (ou ao tópico) e mostra o [aviso] ("N cartões
+/// salvos em Estudar cartões"), null se nada foi salvo.
+typedef FimDaRevisao = ({String? aviso});
 
 enum _Estado {
-  pendente('pendente'),
-  aceito('aceito'),
-  editado('editado e aceito'),
-  descartado('descartado');
+  pendente,
 
-  const _Estado(this.rotulo);
+  /// Aceito, com a gravação no ar.
+  salvando,
+  salvo,
 
-  final String rotulo;
-
-  bool get foiAceito => this == _Estado.aceito || this == _Estado.editado;
+  /// Salvo, com o "Desfazer" (o `DELETE`) no ar.
+  desfazendo,
+  descartado,
 }
 
 class _Item {
-  _Item(this.sugestao, this.estado);
+  _Item(this.sugestao);
 
   SugestaoDeCartao sugestao;
-  _Estado estado;
+  _Estado estado = _Estado.pendente;
+
+  /// O id do cartão, enquanto ele está salvo.
+  String? id;
+
+  /// Por que a última gravação deste cartão falhou.
+  String? erro;
 }
 
 /// Revisão (docs/01-fluxos-de-usuario.md, seção 4c, quadros 04b, 04e e 04f do Figma), comum à
-/// criação manual e à geração por IA. Nada é salvo antes de "Confirmar revisão", e só os aceitos.
-/// Fecha devolvendo o aviso para a tela da matéria ("N cartões salvos em Estudar cartões"), ou
-/// null se nada foi salvo.
+/// criação manual e à geração por IA. Nada é salvo sem uma ação do usuário no cartão: "Aceitar"
+/// (ou "Salvar" na edição) grava o cartão na hora, e ele sai da lista; com 2 ou mais pendentes,
+/// "Aceitar pendentes (N)" grava todos eles de uma vez. Descartar tira o cartão da lista sem
+/// salvar. Cada uma dessas ações mostra um aviso com "Desfazer": o de um aceite apaga o cartão e o
+/// devolve à lista como pendente; o de um descarte o devolve como pendente. Nas sugestões da IA,
+/// "Restaurar descartados (N)" devolve todos os descartados de uma vez, também pendentes.
 ///
-/// Com 2 ou mais pendentes, "Aceitar pendentes (N)" acima da lista aceita todos de uma vez; editar
-/// e descartar seguem cartão a cartão. Descartar tira o cartão da lista, com "Desfazer" no aviso
-/// que aparece em seguida; confirmar com pendentes avisa que eles não serão salvos.
+/// Sem pendentes e sem nada no ar, a Revisão acabou: volta sozinha quando o aviso da última ação
+/// sai, para o "Desfazer" dela valer até lá. Fecha com o [FimDaRevisao]. Voltar com pendentes
+/// pergunta antes; voltar depois de salvar algo também termina a Revisão, e voltar sem nada salvo
+/// fecha com null, devolvendo o usuário ao formulário de onde veio.
 ///
-/// Os padrões são os das sugestões da IA (04e). A criação manual (04b) troca o cabeçalho e já
-/// abre com o cartão aceito: quem acabou de digitá-lo não precisa aceitar de novo.
+/// Os padrões são os das sugestões da IA (04e). A criação manual (04b) troca o cabeçalho.
 class TelaRevisao extends StatefulWidget {
   const TelaRevisao({
     super.key,
     required this.sugestoes,
     required this.salvar,
+    required this.apagar,
     this.titulo = 'Revisar sugestões',
-    this.lembrete = 'Nada foi salvo ainda — aceite, edite ou descarte',
-    this.comecarAceitas = false,
   });
 
   final List<SugestaoDeCartao> sugestoes;
   final SalvarCartoes salvar;
+  final ApagarCartao apagar;
 
-  /// Título do cabeçalho, seguido de quantos cartões chegaram à revisão, contando os descartados
-  /// (como o resumo do rodapé): "Revisar sugestões (N)".
+  /// Título do cabeçalho, seguido de quantos cartões chegaram à revisão, contando os salvos e os
+  /// descartados (como o resumo do rodapé): "Revisar sugestões (N)".
   final String titulo;
-
-  /// Texto de apoio abaixo do título.
-  final String lembrete;
-
-  /// Se as sugestões entram aceitas em vez de pendentes.
-  final bool comecarAceitas;
 
   @override
   State<TelaRevisao> createState() => _TelaRevisaoState();
 }
 
 class _TelaRevisaoState extends State<TelaRevisao> {
-  late final _itens = [
-    for (final s in widget.sugestoes)
-      _Item(s, widget.comecarAceitas ? _Estado.aceito : _Estado.pendente),
-  ];
-  bool _salvando = false;
-  String? _erro;
-  // Próprio desta tela: o aviso de descarte sai junto com ela, e não aparece na tela da matéria.
+  late final _itens = [for (final s in widget.sugestoes) _Item(s)];
+  // Próprio desta tela: os avisos saem junto com ela, e não aparecem na tela da matéria.
   final _mensageiro = GlobalKey<ScaffoldMessengerState>();
+  // O aviso na tela agora; null se não há nenhum.
+  Object? _avisoAtual;
+  // O aviso do último descarte, enquanto é o da tela ou até outro tomar o lugar dele.
+  Object? _avisoDeDescarte;
+  // Só as sugestões da IA têm "Restaurar descartados": a criação manual tem um cartão só, e o
+  // "Desfazer" do aviso basta.
+  late final _dasIa = _itens.every((i) => i.sugestao.origem == 'ia');
 
   int _contar(bool Function(_Estado) teste) =>
       _itens.where((i) => teste(i.estado)).length;
+
+  int get _salvos =>
+      _contar((e) => e == _Estado.salvo || e == _Estado.desfazendo);
+
+  bool get _algoNoAr => _itens.any(
+    (i) => i.estado == _Estado.salvando || i.estado == _Estado.desfazendo,
+  );
 
   Future<void> _editar(_Item item) async {
     final editado = await Navigator.of(context).push<SugestaoDeCartao>(
       MaterialPageRoute(builder: (_) => _TelaEditarSugestao(item.sugestao)),
     );
-    if (editado == null || !mounted) return;
-    setState(() {
-      item.sugestao = editado;
-      item.estado = _Estado.editado;
-    });
+    if (editado == null || !mounted || item.estado != _Estado.pendente) return;
+    setState(() => item.sugestao = editado);
+    await _salvar([item]);
   }
 
-  void _aceitarPendentes() => setState(() {
-    for (final i in _itens) {
-      if (i.estado == _Estado.pendente) i.estado = _Estado.aceito;
-    }
-  });
+  Future<void> _aceitarPendentes() => _salvar([
+    for (final i in _itens)
+      if (i.estado == _Estado.pendente) i,
+  ]);
 
-  /// Tira o cartão da lista (ele segue no resumo, como descartado) e mostra o aviso, cujo
-  /// "Desfazer" o devolve ao mesmo lugar, no estado em que estava. O aviso de um descarte anterior
-  /// é substituído, mesmo se ainda estiver saindo (senão fica na fila): aquele cartão fica
-  /// descartado.
-  void _descartar(_Item item) {
-    final anterior = item.estado;
-    setState(() => item.estado = _Estado.descartado);
-    _mensageiro.currentState
-      ?..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            item.sugestao.origem == 'ia'
-                ? 'Sugestão descartada'
-                : 'Cartão descartado',
-          ),
-          action: SnackBarAction(
-            label: 'Desfazer',
-            onPressed: () {
-              if (mounted) setState(() => item.estado = anterior);
-            },
-          ),
-          // Com ação, o aviso fica até ser fechado; aqui some sozinho, para não cobrir o rodapé.
-          // Com leitor de tela, fica, para dar tempo de chegar ao "Desfazer".
-          persist: MediaQuery.accessibleNavigationOf(context),
-        ),
-      );
-  }
-
-  Future<void> _confirmar() async {
-    if (_salvando) return;
-    // Pendentes não são salvos: pergunta antes, para não perdê-los sem querer.
-    final pendentes = _contar((e) => e == _Estado.pendente);
-    if (pendentes > 0) {
-      final salvar = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          content: Text(
-            pendentes == 1
-                ? '1 sugestão pendente não será salva.'
-                : '$pendentes sugestões pendentes não serão salvas.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Voltar para revisar'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Salvar só os aceitos'),
-            ),
-          ],
-        ),
-      );
-      // null: fechou o diálogo tocando fora, ou um 401 fechou tudo.
-      if (salvar != true || !mounted) return;
-    }
-    final aceitos = [
-      for (final i in _itens)
-        if (i.estado.foiAceito) i.sugestao,
-    ];
-    if (_salvando || aceitos.isEmpty) return;
-    // Salvando, não há mais o que desfazer.
-    _mensageiro.currentState?.clearSnackBars();
+  /// Grava os [itens], todos pendentes, de uma vez. Salvos, eles saem da lista, e o aviso oferece
+  /// "Desfazer". Se a gravação falha, voltam a pendentes, prontos para tentar de novo, com o erro
+  /// no cartão (ou num aviso, se eram vários).
+  Future<void> _salvar(List<_Item> itens) async {
+    // Um segundo toque antes de a tela redesenhar acha o cartão já salvando: não grava de novo.
+    if (itens.isEmpty || itens.any((i) => i.estado != _Estado.pendente)) return;
     setState(() {
-      _salvando = true;
-      _erro = null;
+      for (final i in itens) {
+        i.estado = _Estado.salvando;
+        i.erro = null;
+      }
     });
 
+    final List<String> ids;
     try {
-      await widget.salvar(aceitos);
+      ids = await widget.salvar([for (final i in itens) i.sugestao]);
     } catch (e) {
       // Num 401 o app já está voltando ao login, e esta tela pode ter saído.
       if (!mounted) return;
-      // Nada foi salvo: os cartões seguem aceitos, prontos para tentar de novo.
+      final erro = textoDoErro(e);
       setState(() {
-        _salvando = false;
-        _erro = textoDoErro(e);
+        for (final i in itens) {
+          i.estado = _Estado.pendente;
+        }
+        if (itens.length == 1) itens.single.erro = erro;
       });
+      if (itens.length > 1) _avisar(erro);
       return;
     }
     if (!mounted) return;
-    Navigator.of(context).pop(
-      '${_contagem(aceitos.length, 'cartão salvo', 'cartões salvos')} '
-      'em Estudar cartões',
+    setState(() {
+      for (final (n, i) in itens.indexed) {
+        i.estado = _Estado.salvo;
+        i.id = ids[n];
+      }
+    });
+    _avisar(
+      itens.length == 1 ? 'Cartão salvo' : '${itens.length} cartões salvos',
+      desfazer: () => _desfazerAceite(itens),
     );
   }
 
-  /// Voltar: com aceitos ainda não salvos, confirma antes, porque a revisão se perde.
+  /// Apaga os cartões que um aceite salvou e os devolve à lista, no mesmo lugar, como pendentes.
+  /// O que não for apagado continua salvo, e o erro aparece num aviso cujo "Desfazer" tenta de
+  /// novo com esses cartões.
+  Future<void> _desfazerAceite(List<_Item> itens) async {
+    final salvos = [
+      for (final i in itens)
+        if (i.estado == _Estado.salvo) i,
+    ];
+    if (salvos.isEmpty) return;
+    setState(() {
+      for (final i in salvos) {
+        i.estado = _Estado.desfazendo;
+      }
+    });
+
+    final falhas = await Future.wait([
+      for (final i in salvos)
+        widget
+            .apagar(i.id!)
+            .then<Object?>((_) => null, onError: (Object e) => e),
+    ]);
+    // Num 401 o app já está voltando ao login, e esta tela pode ter saído.
+    if (!mounted) return;
+    setState(() {
+      for (final (n, i) in salvos.indexed) {
+        if (falhas[n] == null) {
+          i.estado = _Estado.pendente;
+          i.id = null;
+        } else {
+          i.estado = _Estado.salvo;
+        }
+      }
+    });
+    if (falhas.nonNulls.firstOrNull case final falha?) {
+      _avisar(textoDoErro(falha), desfazer: () => _desfazerAceite(itens));
+    }
+  }
+
+  /// Tira o cartão da lista (ele segue no resumo, como descartado) e mostra o aviso, cujo
+  /// "Desfazer" o devolve ao mesmo lugar, pendente.
+  void _descartar(_Item item) {
+    if (item.estado != _Estado.pendente) return;
+    setState(() => item.estado = _Estado.descartado);
+    _avisoDeDescarte = _avisar(
+      item.sugestao.origem == 'ia'
+          ? 'Sugestão descartada'
+          : 'Cartão descartado',
+      desfazer: () {
+        if (mounted && item.estado == _Estado.descartado) {
+          setState(() => item.estado = _Estado.pendente);
+        }
+      },
+    );
+  }
+
+  /// Devolve todos os descartados à lista, no mesmo lugar, pendentes. Nada foi salvo, então não
+  /// há requisição. O aviso de um descarte sai junto: o "Desfazer" dele não teria mais o que
+  /// desfazer.
+  void _restaurarDescartados() {
+    setState(() {
+      for (final i in _itens) {
+        if (i.estado == _Estado.descartado) i.estado = _Estado.pendente;
+      }
+    });
+    if (_avisoAtual != null && _avisoAtual == _avisoDeDescarte) {
+      _mensageiro.currentState?.hideCurrentSnackBar();
+    }
+  }
+
+  /// Mostra o aviso [texto], com "Desfazer" se houver [desfazer], e o devolve. O aviso anterior é
+  /// substituído, mesmo se ainda estiver saindo (senão fica na fila), e o que ele oferecia desfazer
+  /// fica como está. Quando o aviso sai, a Revisão pode ter acabado.
+  Object? _avisar(String texto, {VoidCallback? desfazer}) {
+    final mensageiro = _mensageiro.currentState;
+    if (mensageiro == null) return null;
+    mensageiro.clearSnackBars();
+    final aviso = mensageiro.showSnackBar(
+      SnackBar(
+        content: Text(texto),
+        action: desfazer == null
+            ? null
+            : SnackBarAction(label: 'Desfazer', onPressed: desfazer),
+        // Com ação, o aviso fica até ser fechado; aqui some sozinho, para a Revisão poder acabar.
+        // Com leitor de tela, fica, para dar tempo de chegar ao "Desfazer".
+        persist: desfazer != null && MediaQuery.accessibleNavigationOf(context),
+      ),
+    );
+    _avisoAtual = aviso;
+    aviso.closed.then((_) {
+      if (_avisoAtual != aviso) return;
+      _avisoAtual = null;
+      _voltarSeAcabou();
+    });
+    return aviso;
+  }
+
+  /// Sem pendentes, sem nada no ar e sem aviso na tela, volta sozinha para a origem. Por cima
+  /// dela (a edição, um diálogo), não fecha: o `pop` fecharia a outra tela.
+  void _voltarSeAcabou() {
+    if (!mounted || _avisoAtual != null || _algoNoAr) return;
+    if (_contar((e) => e == _Estado.pendente) > 0) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    Navigator.of(context).pop<FimDaRevisao>(_fim());
+  }
+
+  FimDaRevisao _fim() {
+    final salvos = _salvos;
+    return (
+      aviso: salvos == 0
+          ? null
+          : '${_contagem(salvos, 'cartão salvo', 'cartões salvos')} '
+                'em Estudar cartões',
+    );
+  }
+
+  /// Voltar: com pendentes, pergunta antes, porque eles se perdem; o que já foi salvo fica.
+  /// Depois de salvar algo, a Revisão termina (volta à origem); sem nada salvo, volta ao
+  /// formulário de onde veio.
   Future<void> _sair() async {
-    if (_salvando) return;
-    if (_contar((e) => e.foiAceito) > 0) {
+    // Com uma gravação ou um "Desfazer" no ar, espera a resposta.
+    if (_algoNoAr) return;
+    final pendentes = [
+      for (final i in _itens)
+        if (i.estado == _Estado.pendente) i,
+    ];
+    if (pendentes.isNotEmpty) {
+      final n = pendentes.length;
       final sair = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Sair sem salvar?'),
-          content: const Text(
-            'Os cartões aceitos ainda não foram salvos e vão se perder.',
+          content: Text(
+            pendentes.every((i) => i.sugestao.origem == 'manual')
+                ? (n == 1
+                      ? '1 cartão pendente não será salvo.'
+                      : '$n cartões pendentes não serão salvos.')
+                : (n == 1
+                      ? '1 sugestão pendente não será salva.'
+                      : '$n sugestões pendentes não serão salvas.'),
           ),
           actions: [
             TextButton(
@@ -228,21 +325,25 @@ class _TelaRevisaoState extends State<TelaRevisao> {
       // null: fechou o diálogo tocando fora, ou um 401 fechou tudo.
       if (sair != true || !mounted) return;
     }
-    Navigator.of(context).pop();
+    Navigator.of(context).pop<FimDaRevisao>(_salvos == 0 ? null : _fim());
   }
 
   String _resumo() => [
-    (_contar((e) => e.foiAceito), 'aceito', 'aceitos'),
+    (_salvos, 'salvo', 'salvos'),
     (_contar((e) => e == _Estado.descartado), 'descartado', 'descartados'),
-    (_contar((e) => e == _Estado.pendente), 'pendente', 'pendentes'),
+    (
+      _contar((e) => e == _Estado.pendente || e == _Estado.salvando),
+      'pendente',
+      'pendentes',
+    ),
   ].where((p) => p.$1 > 0).map((p) => _contagem(p.$1, p.$2, p.$3)).join(' · ');
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final aceitos = _contar((e) => e.foiAceito);
     final pendentes = _contar((e) => e == _Estado.pendente);
-    return PopScope<String>(
+    final descartados = _dasIa ? _contar((e) => e == _Estado.descartado) : 0;
+    return PopScope<FimDaRevisao>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _sair();
@@ -260,18 +361,34 @@ class _TelaRevisaoState extends State<TelaRevisao> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                    child: Text(widget.lembrete, style: _textoDeApoio(tema)),
+                    child: Text(
+                      'Nada é salvo sem o seu Aceitar',
+                      style: _textoDeApoio(tema),
+                    ),
                   ),
-                  if (pendentes >= 2)
+                  if (pendentes >= 2 || descartados >= 1)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: OutlinedButton.icon(
-                          onPressed: _salvando ? null : _aceitarPendentes,
-                          icon: const Icon(Icons.done_all),
-                          label: Text('Aceitar pendentes ($pendentes)'),
-                        ),
+                      // Quebra a linha quando os dois não cabem (celular estreito, texto grande).
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (pendentes >= 2)
+                            OutlinedButton.icon(
+                              onPressed: _aceitarPendentes,
+                              icon: const Icon(Icons.done_all),
+                              label: Text('Aceitar pendentes ($pendentes)'),
+                            ),
+                          if (descartados >= 1)
+                            OutlinedButton.icon(
+                              onPressed: _restaurarDescartados,
+                              icon: const Icon(Icons.restore),
+                              label: Text(
+                                'Restaurar descartados ($descartados)',
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   Expanded(
@@ -279,19 +396,14 @@ class _TelaRevisaoState extends State<TelaRevisao> {
                       padding: const EdgeInsets.all(16),
                       children: [
                         for (final item in _itens)
-                          if (item.estado != _Estado.descartado)
+                          if (item.estado == _Estado.pendente ||
+                              item.estado == _Estado.salvando)
                             _CartaoSugestao(
                               key: ObjectKey(item),
                               item: item,
-                              aoAceitar: _salvando || item.estado.foiAceito
-                                  ? null
-                                  : () => setState(
-                                      () => item.estado = _Estado.aceito,
-                                    ),
-                              aoEditar: _salvando ? null : () => _editar(item),
-                              aoDescartar: _salvando
-                                  ? null
-                                  : () => _descartar(item),
+                              aoAceitar: () => _salvar([item]),
+                              aoEditar: () => _editar(item),
+                              aoDescartar: () => _descartar(item),
                             ),
                       ],
                     ),
@@ -300,8 +412,8 @@ class _TelaRevisaoState extends State<TelaRevisao> {
               ),
             ),
           ),
-          // No rodapé do Scaffold, e não no corpo, para o aviso de descarte aparecer acima dele
-          // em vez de cobrir "Confirmar revisão".
+          // No rodapé do Scaffold, e não no corpo, para os avisos aparecerem acima do resumo em vez
+          // de cobri-lo.
           bottomNavigationBar: SafeArea(
             child: Align(
               heightFactor: 1,
@@ -309,25 +421,10 @@ class _TelaRevisaoState extends State<TelaRevisao> {
                 width: ColunaCentral.larguraMaxima,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        _resumo(),
-                        textAlign: TextAlign.center,
-                        style: _textoDeApoio(tema),
-                      ),
-                      MensagemDeErro(_erro),
-                      const SizedBox(height: 16),
-                      BotaoEnviar(
-                        rotulo:
-                            'Confirmar revisão '
-                            '(${_contagem(aceitos, 'cartão', 'cartões')})',
-                        enviando: _salvando,
-                        aoPressionar: aceitos == 0 ? null : _confirmar,
-                      ),
-                    ],
+                  child: Text(
+                    _resumo(),
+                    textAlign: TextAlign.center,
+                    style: _textoDeApoio(tema),
                   ),
                 ),
               ),
@@ -339,8 +436,8 @@ class _TelaRevisaoState extends State<TelaRevisao> {
   }
 }
 
-/// Um cartão da Revisão: origem, estado, pergunta, resposta e as três ações. Ação sem callback
-/// fica desabilitada. Descartados não aparecem.
+/// Um cartão da Revisão: origem, estado, pergunta, resposta, o erro da última gravação e as três
+/// ações, desabilitadas enquanto o cartão está sendo salvo. Salvos e descartados não aparecem.
 class _CartaoSugestao extends StatelessWidget {
   const _CartaoSugestao({
     super.key,
@@ -351,16 +448,16 @@ class _CartaoSugestao extends StatelessWidget {
   });
 
   final _Item item;
-  final VoidCallback? aoAceitar;
-  final VoidCallback? aoEditar;
-  final VoidCallback? aoDescartar;
+  final VoidCallback aoAceitar;
+  final VoidCallback aoEditar;
+  final VoidCallback aoDescartar;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final cores = tema.colorScheme;
     final sugestao = item.sugestao;
-    final estado = item.estado;
+    final pendente = item.estado == _Estado.pendente;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
@@ -375,10 +472,8 @@ class _CartaoSugestao extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 _Etiqueta(
-                  estado.rotulo,
-                  cor: estado.foiAceito
-                      ? cores.primary
-                      : cores.onSurfaceVariant,
+                  pendente ? 'pendente' : 'salvando',
+                  cor: cores.onSurfaceVariant,
                 ),
               ],
             ),
@@ -391,37 +486,25 @@ class _CartaoSugestao extends StatelessWidget {
                   Text(sugestao.pergunta, style: tema.textTheme.titleMedium),
                   const SizedBox(height: 4),
                   Text(sugestao.resposta, style: tema.textTheme.bodyMedium),
+                  MensagemDeErro(item.erro),
                 ],
               ),
             ),
             OverflowBar(
               alignment: MainAxisAlignment.end,
               children: [
-                // Já aceito, fica desabilitado mas preenchido, e o leitor de tela o anuncia como
-                // selecionado. O MergeSemantics põe o "selecionado" no próprio nó do botão.
-                MergeSemantics(
-                  child: Semantics(
-                    selected: estado.foiAceito,
-                    child: TextButton.icon(
-                      onPressed: aoAceitar,
-                      style: estado.foiAceito
-                          ? TextButton.styleFrom(
-                              disabledBackgroundColor: cores.primary,
-                              disabledForegroundColor: cores.onPrimary,
-                            )
-                          : null,
-                      icon: const Icon(Icons.check),
-                      label: const Text('Aceitar'),
-                    ),
-                  ),
+                TextButton.icon(
+                  onPressed: pendente ? aoAceitar : null,
+                  icon: const Icon(Icons.check),
+                  label: const Text('Aceitar'),
                 ),
                 TextButton.icon(
-                  onPressed: aoEditar,
+                  onPressed: pendente ? aoEditar : null,
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text('Editar'),
                 ),
                 TextButton.icon(
-                  onPressed: aoDescartar,
+                  onPressed: pendente ? aoDescartar : null,
                   icon: const Icon(Icons.close),
                   label: const Text('Descartar'),
                 ),
@@ -458,7 +541,7 @@ class _Etiqueta extends StatelessWidget {
 }
 
 /// Edição de uma sugestão (quadro 04f), com o mesmo formulário da criação manual. Fecha devolvendo
-/// a sugestão com o texto novo; nada é salvo aqui.
+/// a sugestão com o texto novo, que a Revisão grava em seguida, como num "Aceitar".
 class _TelaEditarSugestao extends StatelessWidget {
   const _TelaEditarSugestao(this.sugestao);
 

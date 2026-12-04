@@ -8,8 +8,8 @@ import 'gerar_ia.dart';
 import 'revisao.dart';
 
 /// Adicionar cartão (docs/01-fluxos-de-usuario.md, seção 4, quadro 04 do Figma): os dois caminhos
-/// de criação, que terminam na Revisão. Fecha devolvendo o aviso da Revisão para a tela da
-/// matéria, ou null se nada foi salvo.
+/// de criação, que terminam na Revisão. Quando a Revisão termina, fecha devolvendo o aviso dela
+/// para a tela da matéria, ou null se nada foi salvo.
 class TelaAdicionarCartao extends StatelessWidget {
   const TelaAdicionarCartao({
     super.key,
@@ -32,14 +32,14 @@ class TelaAdicionarCartao extends StatelessWidget {
   /// O destino que já vem escolhido: o tópico de onde o usuário veio, ou null se veio da matéria.
   final String? topicoId;
 
-  /// Abre o caminho [tela] e, se ela devolver o aviso da Revisão, fecha com ele.
+  /// Abre o caminho [tela] e, se ela devolver o fim da Revisão, fecha com o aviso dele.
   Future<void> _abrir(BuildContext context, Widget tela) async {
-    final aviso = await Navigator.of(
+    final fim = await Navigator.of(
       context,
-    ).push<String>(MaterialPageRoute(builder: (_) => tela));
-    // Salvou: volta direto para a matéria. Sem aviso, o usuário voltou por conta própria (ou um
-    // 401 já fechou tudo).
-    if (aviso != null && context.mounted) Navigator.of(context).pop(aviso);
+    ).push<FimDaRevisao>(MaterialPageRoute(builder: (_) => tela));
+    // A Revisão terminou: volta direto para a matéria. Sem o fim, o usuário voltou por conta
+    // própria (ou um 401 já fechou tudo).
+    if (fim != null && context.mounted) Navigator.of(context).pop(fim.aviso);
   }
 
   @override
@@ -138,8 +138,8 @@ class _Caminho extends StatelessWidget {
 }
 
 /// Criação manual (quadro 04a): pergunta e resposta, que seguem para a Revisão como um cartão só,
-/// já aceito (04b). Com tópicos na matéria, o seletor "Tópico" escolhe o destino. Voltar da
-/// Revisão sem salvar devolve o formulário como estava.
+/// pendente (04b), que o "Aceitar" salva. Com tópicos na matéria, o seletor "Tópico" escolhe o
+/// destino. Voltar da Revisão sem salvar devolve o formulário como estava.
 class _TelaCriarManual extends StatefulWidget {
   const _TelaCriarManual({
     required this.api,
@@ -165,7 +165,7 @@ class _TelaCriarManualState extends State<_TelaCriarManual> {
   Future<void> _revisar(String pergunta, String resposta) async {
     // O destino de agora: voltar da Revisão e trocá-lo vale para a próxima.
     final topicoId = _topicoId;
-    final aviso = await Navigator.of(context).push<String>(
+    final fim = await Navigator.of(context).push<FimDaRevisao>(
       MaterialPageRoute(
         builder: (_) => TelaRevisao(
           sugestoes: [
@@ -175,19 +175,20 @@ class _TelaCriarManualState extends State<_TelaCriarManual> {
               origem: 'manual',
             ),
           ],
-          salvar: (cartoes) => widget.api.criarCartao(
-            widget.materiaId,
-            cartoes.single.pergunta,
-            cartoes.single.resposta,
-            topicoId: topicoId,
-          ),
+          salvar: (cartoes) async => [
+            (await widget.api.criarCartao(
+              widget.materiaId,
+              cartoes.single.pergunta,
+              cartoes.single.resposta,
+              topicoId: topicoId,
+            )).id,
+          ],
+          apagar: widget.api.excluirCartao,
           titulo: 'Revisar cartão',
-          lembrete: 'Nada foi salvo ainda',
-          comecarAceitas: true,
         ),
       ),
     );
-    if (aviso != null && mounted) Navigator.of(context).pop(aviso);
+    if (fim != null && mounted) Navigator.of(context).pop(fim);
   }
 
   @override
