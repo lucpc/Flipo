@@ -52,7 +52,8 @@ class _Item {
 /// null se nada foi salvo.
 ///
 /// Com 2 ou mais pendentes, "Aceitar pendentes (N)" acima da lista aceita todos de uma vez; editar
-/// e descartar seguem cartão a cartão.
+/// e descartar seguem cartão a cartão. Descartar tira o cartão da lista, com "Desfazer" no aviso
+/// que aparece em seguida; confirmar com pendentes avisa que eles não serão salvos.
 ///
 /// Os padrões são os das sugestões da IA (04e). A criação manual (04b) troca o cabeçalho e já
 /// abre com o cartão aceito: quem acabou de digitá-lo não precisa aceitar de novo.
@@ -69,7 +70,8 @@ class TelaRevisao extends StatefulWidget {
   final List<SugestaoDeCartao> sugestoes;
   final SalvarCartoes salvar;
 
-  /// Título do cabeçalho, seguido de quantos cartões há na tela: "Revisar sugestões (N)".
+  /// Título do cabeçalho, seguido de quantos cartões chegaram à revisão, contando os descartados
+  /// (como o resumo do rodapé): "Revisar sugestões (N)".
   final String titulo;
 
   /// Texto de apoio abaixo do título.
@@ -89,6 +91,8 @@ class _TelaRevisaoState extends State<TelaRevisao> {
   ];
   bool _salvando = false;
   String? _erro;
+  // Próprio desta tela: o aviso de descarte sai junto com ela, e não aparece na tela da matéria.
+  final _mensageiro = GlobalKey<ScaffoldMessengerState>();
 
   int _contar(bool Function(_Estado) teste) =>
       _itens.where((i) => teste(i.estado)).length;
@@ -110,12 +114,70 @@ class _TelaRevisaoState extends State<TelaRevisao> {
     }
   });
 
+  /// Tira o cartão da lista (ele segue no resumo, como descartado) e mostra o aviso, cujo
+  /// "Desfazer" o devolve ao mesmo lugar, no estado em que estava. O aviso de um descarte anterior
+  /// é substituído, mesmo se ainda estiver saindo (senão fica na fila): aquele cartão fica
+  /// descartado.
+  void _descartar(_Item item) {
+    final anterior = item.estado;
+    setState(() => item.estado = _Estado.descartado);
+    _mensageiro.currentState
+      ?..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            item.sugestao.origem == 'ia'
+                ? 'Sugestão descartada'
+                : 'Cartão descartado',
+          ),
+          action: SnackBarAction(
+            label: 'Desfazer',
+            onPressed: () {
+              if (mounted) setState(() => item.estado = anterior);
+            },
+          ),
+          // Com ação, o aviso fica até ser fechado; aqui some sozinho, para não cobrir o rodapé.
+          // Com leitor de tela, fica, para dar tempo de chegar ao "Desfazer".
+          persist: MediaQuery.accessibleNavigationOf(context),
+        ),
+      );
+  }
+
   Future<void> _confirmar() async {
+    if (_salvando) return;
+    // Pendentes não são salvos: pergunta antes, para não perdê-los sem querer.
+    final pendentes = _contar((e) => e == _Estado.pendente);
+    if (pendentes > 0) {
+      final salvar = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          content: Text(
+            pendentes == 1
+                ? '1 sugestão pendente não será salva.'
+                : '$pendentes sugestões pendentes não serão salvas.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Voltar para revisar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Salvar só os aceitos'),
+            ),
+          ],
+        ),
+      );
+      // null: fechou o diálogo tocando fora, ou um 401 fechou tudo.
+      if (salvar != true || !mounted) return;
+    }
     final aceitos = [
       for (final i in _itens)
         if (i.estado.foiAceito) i.sugestao,
     ];
     if (_salvando || aceitos.isEmpty) return;
+    // Salvando, não há mais o que desfazer.
+    _mensageiro.currentState?.clearSnackBars();
     setState(() {
       _salvando = true;
       _erro = null;
@@ -185,55 +247,68 @@ class _TelaRevisaoState extends State<TelaRevisao> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _sair();
       },
-      child: Scaffold(
-        appBar: AppBar(title: Text('${widget.titulo} (${_itens.length})')),
-        body: SafeArea(
-          child: ColunaCentral(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                  child: Text(widget.lembrete, style: _textoDeApoio(tema)),
-                ),
-                if (pendentes >= 2)
+      child: ScaffoldMessenger(
+        key: _mensageiro,
+        child: Scaffold(
+          appBar: AppBar(title: Text('${widget.titulo} (${_itens.length})')),
+          body: SafeArea(
+            child: ColunaCentral(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: OutlinedButton.icon(
-                        onPressed: _salvando ? null : _aceitarPendentes,
-                        icon: const Icon(Icons.done_all),
-                        label: Text('Aceitar pendentes ($pendentes)'),
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                    child: Text(widget.lembrete, style: _textoDeApoio(tema)),
+                  ),
+                  if (pendentes >= 2)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: OutlinedButton.icon(
+                          onPressed: _salvando ? null : _aceitarPendentes,
+                          icon: const Icon(Icons.done_all),
+                          label: Text('Aceitar pendentes ($pendentes)'),
+                        ),
                       ),
                     ),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        for (final item in _itens)
+                          if (item.estado != _Estado.descartado)
+                            _CartaoSugestao(
+                              key: ObjectKey(item),
+                              item: item,
+                              aoAceitar: _salvando || item.estado.foiAceito
+                                  ? null
+                                  : () => setState(
+                                      () => item.estado = _Estado.aceito,
+                                    ),
+                              aoEditar: _salvando ? null : () => _editar(item),
+                              aoDescartar: _salvando
+                                  ? null
+                                  : () => _descartar(item),
+                            ),
+                      ],
+                    ),
                   ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      for (final item in _itens)
-                        _CartaoSugestao(
-                          item: item,
-                          aoAceitar: _salvando || item.estado.foiAceito
-                              ? null
-                              : () => setState(
-                                  () => item.estado = _Estado.aceito,
-                                ),
-                          aoEditar: _salvando ? null : () => _editar(item),
-                          aoDescartar:
-                              _salvando || item.estado == _Estado.descartado
-                              ? null
-                              : () => setState(
-                                  () => item.estado = _Estado.descartado,
-                                ),
-                        ),
-                    ],
-                  ),
-                ),
-                Padding(
+                ],
+              ),
+            ),
+          ),
+          // No rodapé do Scaffold, e não no corpo, para o aviso de descarte aparecer acima dele
+          // em vez de cobrir "Confirmar revisão".
+          bottomNavigationBar: SafeArea(
+            child: Align(
+              heightFactor: 1,
+              child: SizedBox(
+                width: ColunaCentral.larguraMaxima,
+                child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
@@ -253,7 +328,7 @@ class _TelaRevisaoState extends State<TelaRevisao> {
                     ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -263,9 +338,10 @@ class _TelaRevisaoState extends State<TelaRevisao> {
 }
 
 /// Um cartão da Revisão: origem, estado, pergunta, resposta e as três ações. Ação sem callback
-/// fica desabilitada.
+/// fica desabilitada. Descartados não aparecem.
 class _CartaoSugestao extends StatelessWidget {
   const _CartaoSugestao({
+    super.key,
     required this.item,
     required this.aoAceitar,
     required this.aoEditar,
@@ -283,7 +359,6 @@ class _CartaoSugestao extends StatelessWidget {
     final cores = tema.colorScheme;
     final sugestao = item.sugestao;
     final estado = item.estado;
-    final descartado = estado == _Estado.descartado;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
@@ -311,19 +386,9 @@ class _CartaoSugestao extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    sugestao.pergunta,
-                    style: tema.textTheme.titleMedium?.copyWith(
-                      color: descartado ? cores.onSurfaceVariant : null,
-                    ),
-                  ),
+                  Text(sugestao.pergunta, style: tema.textTheme.titleMedium),
                   const SizedBox(height: 4),
-                  Text(
-                    sugestao.resposta,
-                    style: descartado
-                        ? _textoDeApoio(tema)
-                        : tema.textTheme.bodyMedium,
-                  ),
+                  Text(sugestao.resposta, style: tema.textTheme.bodyMedium),
                 ],
               ),
             ),

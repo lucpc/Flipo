@@ -223,6 +223,42 @@ void main() {
       expect(find.text('1 ativo'), findsOneWidget);
     });
 
+    testWidgets('descartar o único cartão esvazia a lista, sem salvar; '
+        '"Desfazer" o devolve aceito, e sair sem ele não pergunta', (
+      tester,
+    ) async {
+      await abrirAdicionar(tester, {'GET /api/materias': listagem()});
+      await irParaRevisao(tester);
+
+      await tester.tap(acao('O que é TCP?', 'Descartar'));
+      await tester.pumpAndSettle();
+      expect(find.text('O que é TCP?'), findsNothing);
+      expect(find.text('Revisar cartão (1)'), findsOneWidget);
+      expect(find.text('1 descartado'), findsOneWidget);
+      expect(find.text('Cartão descartado'), findsOneWidget);
+      expect(
+        habilitado(tester, botao('Confirmar revisão (0 cartões)')),
+        isFalse,
+      );
+
+      await tester.tap(find.text('Desfazer'));
+      await tester.pumpAndSettle();
+      expect(estadoDe('O que é TCP?', 'aceito'), findsOneWidget);
+      expect(find.text('1 aceito'), findsOneWidget);
+      expect(habilitado(tester, botao('Confirmar revisão (1 cartão)')), isTrue);
+
+      // Sem aceitos, nada se perde ao sair: volta ao formulário, ainda preenchido.
+      await tester.tap(acao('O que é TCP?', 'Descartar'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Novo cartão'), findsOneWidget);
+      expect(find.text('  O que é TCP? '), findsOneWidget);
+      expect(find.text('Cartão descartado'), findsNothing);
+      expect(corposDosPosts(), isEmpty);
+    });
+
     testWidgets('401 ao salvar volta ao login sem erro', (tester) async {
       await abrirAdicionar(tester, {
         'GET /api/materias': listagem(),
@@ -268,12 +304,15 @@ void main() {
     late List<List<(String, String, String)>> recebidos;
     // Se não for null, `salvar` lança isto.
     Object? falha;
+    // Se não for null, `salvar` só termina quando isto termina.
+    Future<void>? espera;
     String? aviso;
     late bool fechou;
 
     setUp(() {
       recebidos = [];
       falha = null;
+      espera = null;
       aviso = null;
       fechou = false;
     });
@@ -282,6 +321,7 @@ void main() {
       recebidos.add([
         for (final c in aceitos) (c.pergunta, c.resposta, c.origem),
       ]);
+      if (espera case final f?) await f;
       if (falha case final erro?) throw erro;
     }
 
@@ -380,9 +420,11 @@ void main() {
       expect(find.text('1 aceito · 2 pendentes'), findsOneWidget);
       expect(habilitado(tester, botao('Confirmar revisão (1 cartão)')), isTrue);
 
+      // Descartado, sai da lista, mas segue no resumo e no total do cabeçalho.
       await tocar(tester, 'Pergunta 2', 'Descartar');
-      expect(estadoDe('Pergunta 2', 'descartado'), findsOneWidget);
-      expect(habilitado(tester, acao('Pergunta 2', 'Descartar')), isFalse);
+      expect(find.text('Pergunta 2'), findsNothing);
+      expect(find.text('Sugestão descartada'), findsOneWidget);
+      expect(find.text('Revisar sugestões (3)'), findsOneWidget);
       expect(find.text('1 aceito · 1 descartado · 1 pendente'), findsOneWidget);
 
       // Editar abre o mesmo formulário, já preenchido, com a mesma validação.
@@ -409,8 +451,9 @@ void main() {
         isTrue,
       );
 
-      // Descartar de novo um aceito tira da conta.
+      // Descartar um aceito tira da conta.
       await tocar(tester, 'Pergunta 1', 'Descartar');
+      expect(find.text('Pergunta 1'), findsNothing);
       expect(find.text('1 aceito · 2 descartados'), findsOneWidget);
       expect(find.text('Confirmar revisão (1 cartão)'), findsOneWidget);
       expect(recebidos, isEmpty);
@@ -453,7 +496,7 @@ void main() {
       await tester.tap(find.text('Aceitar pendentes (2)'));
       await tester.pumpAndSettle();
 
-      expect(estadoDe('Pergunta 1', 'descartado'), findsOneWidget);
+      expect(find.text('Pergunta 1'), findsNothing);
       expect(estadoDe('Pergunta 2', 'editado e aceito'), findsOneWidget);
       expect(estadoDe('Pergunta 3', 'aceito'), findsOneWidget);
       expect(estadoDe('Pergunta 4', 'aceito'), findsOneWidget);
@@ -481,19 +524,19 @@ void main() {
       expect(aceitarPendentes, findsNothing);
     });
 
-    testWidgets('cancelar a edição não muda nada, e editar um descartado o '
-        'aceita', (tester) async {
+    testWidgets('cancelar a edição não muda nada, e salvar a edição aceita', (
+      tester,
+    ) async {
       await abrirRevisao(tester, [sugestao('1')]);
-      await tocar(tester, 'Pergunta 1', 'Descartar');
 
       await tocar(tester, 'Pergunta 1', 'Editar');
       await tester.enterText(campoPergunta, 'Outra pergunta');
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      expect(estadoDe('Pergunta 1', 'descartado'), findsOneWidget);
+      expect(estadoDe('Pergunta 1', 'pendente'), findsOneWidget);
       expect(find.text('Outra pergunta'), findsNothing);
-      expect(find.text('1 descartado'), findsOneWidget);
+      expect(find.text('1 pendente'), findsOneWidget);
 
       await tocar(tester, 'Pergunta 1', 'Editar');
       await tester.enterText(campoPergunta, 'Outra pergunta');
@@ -521,7 +564,12 @@ void main() {
       await tester.tap(botao('Salvar'));
       await tester.pumpAndSettle();
 
+      // A 3, pendente, não será salva: pergunta antes, no singular.
       await tester.tap(botao('Confirmar revisão (2 cartões)'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 sugestão pendente não será salva.'), findsOneWidget);
+      expect(recebidos, isEmpty);
+      await tester.tap(find.text('Salvar só os aceitos'));
       await tester.pumpAndSettle();
 
       // Uma chamada só, com os aceitos; a edição mantém a origem.
@@ -544,6 +592,8 @@ void main() {
 
       await tester.tap(botao('Confirmar revisão (2 cartões)'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Salvar só os aceitos'));
+      await tester.pumpAndSettle();
 
       expect(fechou, isFalse);
       expect(find.text('Erro interno.'), findsOneWidget);
@@ -556,8 +606,12 @@ void main() {
         isTrue,
       );
 
+      // A pendente continua pendente: pergunta de novo.
       falha = null;
       await tester.tap(botao('Confirmar revisão (2 cartões)'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 sugestão pendente não será salva.'), findsOneWidget);
+      await tester.tap(find.text('Salvar só os aceitos'));
       await tester.pumpAndSettle();
 
       final aceitos = [
@@ -567,6 +621,221 @@ void main() {
       expect(recebidos, [aceitos, aceitos]);
       expect(fechou, isTrue);
       expect(aviso, '2 cartões salvos em Estudar cartões');
+    });
+
+    /// O topo de cada cartão da lista, na ordem das [perguntas].
+    List<double> topos(WidgetTester tester, List<String> perguntas) => [
+      for (final p in perguntas) tester.getRect(find.text(p)).top,
+    ];
+
+    testWidgets('"Desfazer" devolve o cartão descartado ao mesmo lugar, no '
+        'estado em que estava', (tester) async {
+      await abrirRevisao(tester, [
+        sugestao('1'),
+        sugestao('2'),
+        sugestao('3'),
+        sugestao('4'),
+      ]);
+      await tocar(tester, 'Pergunta 2', 'Aceitar');
+      await tocar(tester, 'Pergunta 3', 'Editar');
+      await tester.enterText(campoPergunta, 'Pergunta 3, revista');
+      await tester.tap(botao('Salvar'));
+      await tester.pumpAndSettle();
+      final perguntas = [
+        'Pergunta 1',
+        'Pergunta 2',
+        'Pergunta 3, revista',
+        'Pergunta 4',
+      ];
+      final antes = topos(tester, perguntas);
+
+      // Um de cada estado: pendente, aceito, editado e aceito.
+      for (final (pergunta, estado, resumo) in [
+        ('Pergunta 1', 'pendente', '2 aceitos · 1 descartado · 1 pendente'),
+        ('Pergunta 2', 'aceito', '1 aceito · 1 descartado · 2 pendentes'),
+        (
+          'Pergunta 3, revista',
+          'editado e aceito',
+          '1 aceito · 1 descartado · 2 pendentes',
+        ),
+      ]) {
+        await tocar(tester, pergunta, 'Descartar');
+        expect(find.text(pergunta), findsNothing);
+        expect(find.text(resumo), findsOneWidget, reason: pergunta);
+        expect(find.text('Revisar sugestões (4)'), findsOneWidget);
+
+        await tester.tap(find.text('Desfazer'));
+        await tester.pumpAndSettle();
+        expect(estadoDe(pergunta, estado), findsOneWidget, reason: pergunta);
+        expect(find.text('Sugestão descartada'), findsNothing);
+        expect(find.text('2 aceitos · 2 pendentes'), findsOneWidget);
+        expect(topos(tester, perguntas), antes, reason: pergunta);
+      }
+      expect(find.text('Resposta 3'), findsOneWidget);
+      expect(recebidos, isEmpty);
+    });
+
+    testWidgets('descartes seguidos: cada aviso troca o anterior, e "Desfazer" '
+        'devolve só o último, sem perder nem repetir cartões', (tester) async {
+      await abrirRevisao(tester, [sugestao('1'), sugestao('2'), sugestao('3')]);
+      await tester.tap(acao('Pergunta 1', 'Descartar'));
+      await tester.pump();
+      await tester.tap(acao('Pergunta 2', 'Descartar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sugestão descartada'), findsOneWidget);
+      expect(find.text('2 descartados · 1 pendente'), findsOneWidget);
+
+      await tester.tap(find.text('Desfazer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pergunta 1'), findsNothing);
+      expect(estadoDe('Pergunta 2', 'pendente'), findsOneWidget);
+      expect(find.text('Pergunta 2'), findsOneWidget);
+      expect(find.text('Desfazer'), findsNothing);
+      expect(find.text('1 descartado · 2 pendentes'), findsOneWidget);
+    });
+
+    testWidgets('descartes rápidos, antes de o aviso anterior sair: "Desfazer" '
+        'devolve o último, e nenhum aviso fica na fila', (tester) async {
+      await abrirRevisao(tester, [sugestao('1'), sugestao('2'), sugestao('3')]);
+      await tocar(tester, 'Pergunta 1', 'Descartar');
+      await tester.tap(acao('Pergunta 2', 'Descartar'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(acao('Pergunta 3', 'Descartar'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Desfazer'));
+      await tester.pumpAndSettle();
+
+      expect(estadoDe('Pergunta 3', 'pendente'), findsOneWidget);
+      expect(find.text('Pergunta 1'), findsNothing);
+      expect(find.text('Pergunta 2'), findsNothing);
+      expect(find.text('2 descartados · 1 pendente'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('salvando, nenhum aviso de descarte aparece para desfazer', (
+      tester,
+    ) async {
+      final salvamento = Completer<void>();
+      espera = salvamento.future;
+      await abrirRevisao(tester, [
+        sugestao('1'),
+        sugestao('2'),
+        sugestao('3'),
+        sugestao('4'),
+      ]);
+      await tocar(tester, 'Pergunta 1', 'Aceitar');
+      // O primeiro aviso já na tela; os outros dois chegam enquanto ele sai.
+      await tocar(tester, 'Pergunta 2', 'Descartar');
+      for (final n in ['3', '4']) {
+        await tester.tap(acao('Pergunta $n', 'Descartar'));
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+
+      await tester.tap(botao('Confirmar revisão (1 cartão)'));
+      // Um quadro para a saída do aviso começar, e tempo para ela terminar e para um aviso que
+      // estivesse na fila entrar.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Desfazer'), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Desfazer'), findsNothing);
+
+      salvamento.complete();
+      await tester.pumpAndSettle();
+      expect(recebidos, [
+        [('Pergunta 1', 'Resposta 1', 'ia')],
+      ]);
+      expect(fechou, isTrue);
+    });
+
+    testWidgets('o aviso do descarte some sozinho, e o cartão fica '
+        'descartado', (tester) async {
+      await abrirRevisao(tester, [sugestao('1'), sugestao('2')]);
+      await tocar(tester, 'Pergunta 1', 'Descartar');
+      expect(find.text('Sugestão descartada'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sugestão descartada'), findsNothing);
+      expect(find.text('Pergunta 1'), findsNothing);
+      expect(find.text('1 descartado · 1 pendente'), findsOneWidget);
+    });
+
+    testWidgets('o aviso do descarte não cobre "Confirmar revisão"', (
+      tester,
+    ) async {
+      await abrirRevisao(tester, [sugestao('1'), sugestao('2')]);
+      await tocar(tester, 'Pergunta 1', 'Aceitar');
+      await tocar(tester, 'Pergunta 2', 'Descartar');
+
+      expect(
+        tester.getRect(find.byType(SnackBar)).bottom,
+        lessThanOrEqualTo(
+          tester.getRect(find.text('1 aceito · 1 descartado')).top,
+        ),
+      );
+      // Sem pendentes, confirma direto, e o aviso sai junto com a Revisão.
+      await tester.tap(botao('Confirmar revisão (1 cartão)'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(recebidos, [
+        [('Pergunta 1', 'Resposta 1', 'ia')],
+      ]);
+      expect(fechou, isTrue);
+      expect(find.text('Sugestão descartada'), findsNothing);
+    });
+
+    testWidgets('confirmar com pendentes pergunta antes; só "Salvar só os '
+        'aceitos" salva', (tester) async {
+      await abrirRevisao(tester, [sugestao('1'), sugestao('2'), sugestao('3')]);
+      await tocar(tester, 'Pergunta 1', 'Aceitar');
+
+      await tester.tap(botao('Confirmar revisão (1 cartão)'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('2 sugestões pendentes não serão salvas.'),
+        findsOneWidget,
+      );
+      expect(find.text('Voltar para revisar'), findsOneWidget);
+      expect(find.text('Salvar só os aceitos'), findsOneWidget);
+      expect(recebidos, isEmpty);
+
+      // Voltar para revisar: nada muda.
+      await tester.tap(find.text('Voltar para revisar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(fechou, isFalse);
+      expect(recebidos, isEmpty);
+      expect(estadoDe('Pergunta 2', 'pendente'), findsOneWidget);
+      expect(find.text('1 aceito · 2 pendentes'), findsOneWidget);
+
+      // Fechar o diálogo tocando fora também não salva.
+      await tester.tap(botao('Confirmar revisão (1 cartão)'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(fechou, isFalse);
+      expect(recebidos, isEmpty);
+
+      // Descartar um pendente atualiza a contagem.
+      await tocar(tester, 'Pergunta 3', 'Descartar');
+      await tester.tap(botao('Confirmar revisão (1 cartão)'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 sugestão pendente não será salva.'), findsOneWidget);
+      expect(recebidos, isEmpty);
+
+      await tester.tap(find.text('Salvar só os aceitos'));
+      await tester.pumpAndSettle();
+      expect(recebidos, [
+        [('Pergunta 1', 'Resposta 1', 'ia')],
+      ]);
+      expect(fechou, isTrue);
+      expect(aviso, '1 cartão salvo em Estudar cartões');
     });
 
     testWidgets('sair com aceitos não salvos pede confirmação', (tester) async {
