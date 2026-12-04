@@ -11,6 +11,12 @@ ações (ex: o menu ⋮) ficam na mesma largura do conteúdo, e não nos cantos 
 Princípio que atravessa todas as telas: criar e estudar com poucos toques. O estudante não pode
 perder com a ferramenta o tempo que deveria estar estudando.
 
+Nos formulários (login, criar conta, cartão, nome de matéria ou de tópico), o erro de um campo
+só aparece na primeira tentativa de confirmar (pelo botão ou, onde o campo aceita, pelo Enter);
+a partir daí, some assim que o campo fica válido e volta se deixar de ser, enquanto o usuário
+digita. Um erro do servidor ao salvar fica até a próxima tentativa. Os textos do próprio sistema
+(a dica "Voltar" da seta, o menu de copiar e colar) ficam em português, como o resto do app.
+
 ## Mapa de telas (visão geral)
 
 ```
@@ -114,7 +120,8 @@ a Revisão volta para a matéria quando o aviso "Cartão salvo" sai (ou na hora,
 
 ### 4b. Gerar com IA (04c, 04d)
 - A matéria de destino aparece no texto de apoio abaixo do título, como na criação manual.
-- Usuário cola um texto ou anexa um PDF. O texto do PDF é extraído e vai para o mesmo campo,
+- Usuário cola um texto ou anexa um PDF. Ao lado de "Anexar PDF", um texto de apoio mostra o
+  limite antes da escolha: "PDF de até 10 MB". O texto do PDF é extraído e vai para o mesmo campo,
   onde o usuário o lê e corta o que não interessa antes de gerar. Se passar do limite do campo
   (20 000 caracteres), o contador avisa e o botão só ativa depois do corte. PDF digitalizado, sem
   texto selecionável, não tem o que extrair: o app avisa e o usuário pode colar o texto à mão.

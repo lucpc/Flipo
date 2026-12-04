@@ -421,13 +421,20 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
             inputFormatters: const [_LimiteUtf16(limiteDoTexto)],
           ),
           const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
-              onPressed: _lendoPdf ? null : _anexarPdf,
-              icon: const Icon(Icons.attach_file),
-              label: const Text('Anexar PDF'),
-            ),
+          // O limite fica à vista antes de escolher, como o contador do campo: ao lado do botão
+          // ou, sem espaço (tela estreita, texto grande), embaixo dele.
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _lendoPdf ? null : _anexarPdf,
+                icon: const Icon(Icons.attach_file),
+                label: const Text('Anexar PDF'),
+              ),
+              Text('PDF de até 10 MB', style: _textoDeApoio(tema)),
+            ],
           ),
           if (_lendoPdf)
             Padding(

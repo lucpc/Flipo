@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:http/http.dart' as http;
 
 import 'api/api_client.dart';
@@ -78,6 +79,15 @@ class _FlipoAppState extends State<FlipoApp> {
       title: 'Flipo',
       theme: temaFlipo,
       debugShowCheckedModeBanner: false,
+      // Os textos do próprio Flutter (a dica "Voltar", o menu de copiar e colar) em português,
+      // como o resto do app.
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       navigatorKey: _navegador,
       scaffoldMessengerKey: _mensageiro,
       // A troca acontece dentro da rota raiz, que o Navigator mantém: trocar o `home` do

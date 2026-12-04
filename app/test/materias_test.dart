@@ -139,6 +139,49 @@ void main() {
     expect(find.text('Nenhuma matéria ainda'), findsNothing);
   });
 
+  testWidgets('o diálogo de nome não mostra erro antes de tentar; depois da '
+      'tentativa, o erro some e volta enquanto o usuário digita', (
+    tester,
+  ) async {
+    await abrirApp(tester, {'GET /api/materias': () => json(200, [])});
+    await tester.tap(botao('Nova matéria'));
+    await tester.pumpAndSettle();
+    final campo = find.byType(TextField);
+
+    // Escrever e apagar, antes de tocar em Criar, não acusa nada.
+    await tester.enterText(campo, 'Bio');
+    await tester.pump();
+    await tester.enterText(campo, '');
+    await tester.pump();
+    expect(find.text('Informe o nome.'), findsNothing);
+
+    await tester.tap(botao('Criar'));
+    await tester.pump();
+    expect(find.text('Informe o nome.'), findsOneWidget);
+
+    await tester.enterText(campo, 'Biologia');
+    await tester.pump();
+    expect(find.text('Informe o nome.'), findsNothing);
+
+    await tester.enterText(campo, '  ');
+    await tester.pump();
+    expect(find.text('Informe o nome.'), findsOneWidget);
+
+    // O limite de tamanho também é conferido enquanto digita.
+    await tester.enterText(campo, 'a' * 256);
+    await tester.pump();
+    expect(
+      find.text('O nome pode ter no máximo 255 caracteres.'),
+      findsOneWidget,
+    );
+    await tester.enterText(campo, 'a' * 255);
+    await tester.pump();
+    expect(find.textContaining('no máximo'), findsNothing);
+    expect(find.text('Informe o nome.'), findsNothing);
+
+    expect(requisicoes.where((r) => r.method == 'POST'), isEmpty);
+  });
+
   testWidgets('criar a matéria recarrega a lista, e uma resposta antiga que '
       'chega depois é descartada', (tester) async {
     final recargaLenta = Completer<http.Response>();
@@ -193,6 +236,80 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.text('Erro interno.'), findsOneWidget);
     expect(tester.widget<FilledButton>(botao('Criar')).onPressed, isNotNull);
+  });
+
+  testWidgets('no diálogo, o erro do servidor fica até a próxima tentativa, '
+      'mesmo depois de um nome vazio; digitar só mexe no erro do nome', (
+    tester,
+  ) async {
+    await abrirApp(tester, {
+      'GET /api/materias': emSequencia([
+        () => json(200, []),
+        () => json(200, [materia('m9', 'Biologia 2', 0, 0)]),
+      ]),
+      'POST /api/materias': emSequencia([
+        () => json(500, {'mensagem': 'Erro interno.'}),
+        () => json(201, materia('m9', 'Biologia 2', 0, 0)),
+      ]),
+    });
+    await tester.tap(botao('Nova matéria'));
+    await tester.pumpAndSettle();
+    final campo = find.byType(TextField);
+
+    await tester.tap(botao('Criar'));
+    await tester.pump();
+    expect(find.text('Informe o nome.'), findsOneWidget);
+
+    await tester.enterText(campo, 'Biologia');
+    await tester.tap(botao('Criar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Erro interno.'), findsOneWidget);
+
+    // Digitar não apaga o erro do servidor.
+    await tester.enterText(campo, 'Biologia 2');
+    await tester.pump();
+    expect(find.text('Erro interno.'), findsOneWidget);
+
+    // Um nome vazio mostra o erro do nome no lugar; ao preencher, o do servidor volta.
+    await tester.enterText(campo, '');
+    await tester.pump();
+    expect(find.text('Informe o nome.'), findsOneWidget);
+    expect(find.text('Erro interno.'), findsNothing);
+    await tester.enterText(campo, 'Biologia 2');
+    await tester.pump();
+    expect(find.text('Informe o nome.'), findsNothing);
+    expect(find.text('Erro interno.'), findsOneWidget);
+
+    // A próxima tentativa limpa o erro e salva.
+    await tester.tap(botao('Criar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Biologia 2'), findsOneWidget);
+    expect(requisicoes.where((r) => r.method == 'POST'), hasLength(2));
+  });
+
+  testWidgets('enquanto salva, o nome do diálogo não muda', (tester) async {
+    final resposta = Completer<http.Response>();
+    await abrirApp(tester, {
+      'GET /api/materias': () => json(200, []),
+      'POST /api/materias': () => resposta.future,
+    });
+    await tester.tap(botao('Nova matéria'));
+    await tester.pumpAndSettle();
+    final campo = find.byType(TextField);
+    await tester.tap(botao('Criar'));
+    await tester.pump();
+    await tester.enterText(campo, 'Biologia');
+    await tester.tap(botao('Criar'));
+    await tester.pump();
+
+    expect(tester.widget<TextField>(campo).readOnly, isTrue);
+    expect(find.text('Informe o nome.'), findsNothing);
+
+    resposta.complete(json(500, {'mensagem': 'Erro interno.'}));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(campo).readOnly, isFalse);
+    expect(find.text('Erro interno.'), findsOneWidget);
   });
 
   testWidgets('falha ao carregar mostra o erro e "Tentar de novo" recarrega', (
@@ -259,13 +376,13 @@ void main() {
     await tester.tap(find.text('Estudar cartões'));
     await tester.pumpAndSettle();
     expect(find.byType(TelaEstudo), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
 
     expect(find.text('5 ativos'), findsOneWidget);
     expect(find.text('3 arquivados'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
 
     expect(find.text('Minhas matérias'), findsOneWidget);
@@ -285,7 +402,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Estudar cartões'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
 
     expect(find.text('Erro interno.'), findsOneWidget);
@@ -312,7 +429,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Estudar cartões'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
 
     expect(find.text('Minhas matérias'), findsOneWidget);
@@ -333,7 +450,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Estudar cartões'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     // Com a barra de progresso girando, pumpAndSettle não termina: avança até a tela sair.
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -341,7 +458,7 @@ void main() {
     expect(find.byType(TelaEstudo), findsNothing);
 
     // Volta para a lista enquanto a recarga da matéria ainda não chegou.
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pump();
     recarga.complete(json(200, []));
     await tester.pumpAndSettle();
@@ -396,7 +513,7 @@ void main() {
     // Voltar sem aviso tira o anterior.
     await tester.tap(find.text('Estudar cartões'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
     expect(find.text('8 cartões salvos em Estudar cartões'), findsNothing);
   });
@@ -534,7 +651,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Arquivar cartão'));
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
 
       expect(find.byType(TelaGerenciarCartoes), findsNothing);
@@ -585,7 +702,7 @@ void main() {
         json(200, [materia('m1', 'Redes de Computadores', 6, 2)]),
       );
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
 
       expect(find.text('Minhas matérias'), findsOneWidget);
@@ -609,7 +726,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Estudar cartões'));
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await avancar(tester);
 
       // Renomeia com a recarga de quando o estudo fechou ainda pendente.
@@ -730,7 +847,7 @@ void main() {
         );
         await tester.tap(find.text('Cancelar'));
         await tester.pumpAndSettle();
-        await tester.pageBack();
+        await tester.tap(find.byTooltip('Voltar'));
         await tester.pumpAndSettle();
       }
     });

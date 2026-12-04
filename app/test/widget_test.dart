@@ -40,4 +40,20 @@ void main() {
       expect(tester.getCenter(conteudo).dx, 640);
     },
   );
+
+  testWidgets('os textos do Flutter vêm em português: a dica da seta é '
+      '"Voltar"', (tester) async {
+    await abrirNaTela(tester, const Size(390, 844));
+    await tester.tap(find.widgetWithText(TextButton, 'Criar conta'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Voltar'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsNothing);
+    // O menu de copiar e colar usa as mesmas traduções.
+    final textos = MaterialLocalizations.of(
+      tester.element(find.byType(Scaffold).last),
+    );
+    expect(textos.pasteButtonLabel, 'Colar');
+    expect(textos.copyButtonLabel, 'Copiar');
+  });
 }

@@ -287,7 +287,7 @@ void main() {
     await abrirEstudo(tester, () => cartoes.future, esperar: false);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
     expect(find.byType(TelaEstudo), findsNothing);
     cartoes.complete(json(500, {'mensagem': 'Erro interno.'}));
