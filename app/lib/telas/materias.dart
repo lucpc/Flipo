@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../widgets/avatar.dart';
 import '../widgets/aviso.dart';
 import '../widgets/botao_enviar.dart';
 import '../widgets/coluna_central.dart';
@@ -20,10 +21,14 @@ class TelaMinhasMaterias extends StatefulWidget {
     super.key,
     required this.api,
     required this.aoSair,
+    required this.aoApagarConta,
   });
 
   final ApiClient api;
   final VoidCallback aoSair;
+
+  /// A conta foi apagada: o app volta ao login com o aviso.
+  final VoidCallback aoApagarConta;
 
   @override
   State<TelaMinhasMaterias> createState() => _TelaMinhasMateriasState();
@@ -119,16 +124,17 @@ class _TelaMinhasMateriasState extends State<TelaMinhasMaterias> {
                       onPressed: () => _abrirEVoltar(
                         context,
                         widget.api,
-                        TelaConta(aoSair: widget.aoSair),
+                        // O que já carregou aqui vai junto, para a Conta não buscar de novo.
+                        TelaConta(
+                          api: widget.api,
+                          usuario: usuario,
+                          materias: _materias,
+                          aoSair: widget.aoSair,
+                          aoApagarConta: widget.aoApagarConta,
+                        ),
                         (_) => _carregar(),
                       ),
-                      icon: CircleAvatar(
-                        backgroundColor: tema.colorScheme.primary,
-                        foregroundColor: tema.colorScheme.onPrimary,
-                        child: usuario == null
-                            ? const Icon(Icons.person)
-                            : Text(_inicial(usuario.nome)),
-                      ),
+                      icon: AvatarDaConta(usuario?.nome),
                     ),
                   ],
                 ),
@@ -979,11 +985,6 @@ String _resumoNaLista(int ativos, int arquivados) {
   return arquivados > 0 ? 'tudo arquivado' : 'nenhum cartão';
 }
 
-String _inicial(String nome) {
-  final texto = nome.trim();
-  return texto.isEmpty ? '?' : texto.characters.first.toUpperCase();
-}
-
 TextStyle? _textoDeApoio(ThemeData tema) => tema.textTheme.bodyMedium?.copyWith(
   color: tema.colorScheme.onSurfaceVariant,
 );
@@ -1036,7 +1037,7 @@ class _Inicial extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
-        _inicial(nome),
+        inicial(nome),
         style: tema.textTheme.titleMedium?.copyWith(
           color: tema.colorScheme.primary,
         ),

@@ -25,10 +25,19 @@ GET /api/usuarios/me
 // saudação "Olá, {nome}!" em Minhas matérias e inicial do avatar
 
 DELETE /api/usuarios/me
+Body: { "senha" }
 204
 // "Apagar conta" (tela Conta): apaga o usuário e, em cascata, matérias, tópicos, cartões e chaves.
 // Exigência das lojas de aplicativos para apps que permitem criar conta.
+// A senha atual confirma o pedido: um token válido sozinho (celular desbloqueado, token vazado)
+// não basta para apagar tudo.
+400 → { "mensagem" } senha ausente ou em branco
+403 → { "mensagem": "Senha incorreta." } nada é apagado
 ```
+
+A senha errada responde 403, não 401: no app, um 401 encerra a sessão e volta para o login, e
+errar a senha ao apagar a conta não deve deslogar ninguém. O body num `DELETE` é aceito pelo
+Spring e pelo `fetch` do navegador; mantém o mesmo endpoint em vez de criar um só para isso.
 
 ## Matérias
 

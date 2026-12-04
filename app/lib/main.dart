@@ -73,6 +73,19 @@ class _FlipoAppState extends State<FlipoApp> {
     }
   }
 
+  // Como "Sair", e com o aviso no login.
+  Future<void> _contaApagada() async {
+    try {
+      await _sair();
+    } finally {
+      if (mounted) {
+        _mensageiro.currentState?.showSnackBar(
+          const SnackBar(content: Text('Conta apagada.')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -97,7 +110,11 @@ class _FlipoAppState extends State<FlipoApp> {
         builder: (context, logado, _) => switch (logado) {
           null => const Scaffold(),
           false => TelaLogin(api: _api, aoEntrar: () => _mudarSessao(true)),
-          true => TelaMinhasMaterias(api: _api, aoSair: _sair),
+          true => TelaMinhasMaterias(
+            api: _api,
+            aoSair: _sair,
+            aoApagarConta: _contaApagada,
+          ),
         },
       ),
     );

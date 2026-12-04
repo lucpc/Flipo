@@ -348,6 +348,87 @@ void main() {
     expect(await api.temToken(), isTrue);
   });
 
+  test('o usuário atual traz nome e e-mail', () async {
+    final api = clientRespondendo(
+      200,
+      '{"id":"u1","nome":"Ana","email":"ana@exemplo.com"}',
+    );
+
+    final usuario = await api.buscarUsuarioAtual();
+
+    expect(usuario.nome, 'Ana');
+    expect(usuario.email, 'ana@exemplo.com');
+  });
+
+  group('apagar conta', () {
+    test(
+      'manda DELETE com a senha no body, e o 204 não mexe no token',
+      () async {
+        final api = clientRespondendo(204, '');
+        await api.salvarToken('jwt-123');
+
+        await api.apagarConta(' segredo 123 ');
+
+        final requisicao = requisicoes.single;
+        expect(requisicao.method, 'DELETE');
+        expect(requisicao.url.toString(), 'http://api.teste/api/usuarios/me');
+        expect(requisicao.headers['Authorization'], 'Bearer jwt-123');
+        expect(
+          requisicao.headers['Content-Type'],
+          startsWith('application/json'),
+        );
+        // A senha vai como foi digitada.
+        expect(jsonDecode(requisicao.body), {'senha': ' segredo 123 '});
+        // Limpar o token é do app, como no "Sair".
+        expect(await armazenamento.read(key: 'flipo_token'), 'jwt-123');
+        expect(sessoesExpiradas, 0);
+      },
+    );
+
+    test(
+      '403 (senha errada) lança o erro do backend e não expira a sessão',
+      () async {
+        final api = clientRespondendo(403, '{"mensagem":"Senha incorreta."}');
+        await api.salvarToken('jwt-123');
+
+        await expectLater(
+          api.apagarConta('errada'),
+          throwsA(
+            isA<ApiException>()
+                .having((e) => e.status, 'status', 403)
+                .having((e) => e.mensagem, 'mensagem', 'Senha incorreta.')
+                .having((e) => e.doServidor, 'doServidor', isTrue),
+          ),
+        );
+        expect(await armazenamento.read(key: 'flipo_token'), 'jwt-123');
+        expect(sessoesExpiradas, 0);
+      },
+    );
+
+    test('400 (senha em branco) lança o erro do backend', () async {
+      final api = clientRespondendo(
+        400,
+        '{"mensagem":"senha: não deve estar em branco"}',
+      );
+      await api.salvarToken('jwt-123');
+
+      await expectLater(
+        api.apagarConta(''),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.status, 'status', 400)
+              .having(
+                (e) => e.mensagem,
+                'mensagem',
+                'senha: não deve estar em branco',
+              ),
+        ),
+      );
+      expect(await armazenamento.read(key: 'flipo_token'), 'jwt-123');
+      expect(sessoesExpiradas, 0);
+    });
+  });
+
   test('barra no fim da baseUrl não duplica a barra do caminho', () async {
     final api = ApiClient(
       baseUrl: 'http://api.teste/',
