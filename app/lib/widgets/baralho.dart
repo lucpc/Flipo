@@ -16,6 +16,7 @@ import 'coluna_central.dart';
 /// pela pergunta; se era o último, vem o fim; com a lista vazia, o fim não oferece recomeçar.
 /// "Cartão anterior" volta sempre ao cartão antes deste na lista como ela está.
 /// O Arquivo também usa [aviso], para confirmar o desarquivar (quadro 07c), e [rotuloDeRecomecar].
+/// Os dois, quando têm a matéria toda, usam [topicoDoCartao] para mostrar de que tópico é o cartão.
 class Baralho extends StatefulWidget {
   const Baralho({
     super.key,
@@ -29,6 +30,8 @@ class Baralho extends StatefulWidget {
     this.acaoDoCartao,
     this.aviso,
     this.rotuloDeRecomecar = 'Estudar de novo',
+    this.rotuloDeVoltar = 'Voltar para a matéria',
+    this.topicoDoCartao,
   });
 
   final List<Cartao> cartoes;
@@ -57,6 +60,13 @@ class Baralho extends StatefulWidget {
 
   /// O botão do fim que recomeça do primeiro cartão.
   final String rotuloDeRecomecar;
+
+  /// O botão do fim que fecha a sessão. A de um tópico volta para o tópico.
+  final String rotuloDeVoltar;
+
+  /// O nome do tópico do cartão, discreto, acima do texto (seções 5 e 7); null se ele está direto
+  /// na matéria.
+  final String? Function(Cartao cartao)? topicoDoCartao;
 
   @override
   State<Baralho> createState() => _BaralhoState();
@@ -165,6 +175,7 @@ class _BaralhoState extends State<Baralho> {
                   child: _CartaoQueVira(
                     key: ValueKey(atual.id),
                     cartao: atual,
+                    topico: widget.topicoDoCartao?.call(atual),
                     virado: virado,
                     corDaBorda: widget.corDaBorda,
                     aoTocar: () =>
@@ -280,7 +291,7 @@ class _BaralhoState extends State<Baralho> {
                 // Como o voltar do AppBar: passa pelo PopScope do dono, que pode fechar com um
                 // resultado (ex.: o aviso de um cartão arquivado na sessão).
                 onPressed: () => Navigator.of(context).maybePop(),
-                child: const Text('Voltar para a matéria'),
+                child: Text(widget.rotuloDeVoltar),
               ),
             ],
           ),
@@ -296,12 +307,14 @@ class _CartaoQueVira extends StatelessWidget {
   const _CartaoQueVira({
     super.key,
     required this.cartao,
+    required this.topico,
     required this.virado,
     required this.corDaBorda,
     required this.aoTocar,
   });
 
   final Cartao cartao;
+  final String? topico;
   final bool virado;
   final Color? corDaBorda;
   final VoidCallback aoTocar;
@@ -349,7 +362,7 @@ class _CartaoQueVira extends StatelessWidget {
                   // O rótulo do botão é a face inteira. Sem o rótulo explícito, a rolagem
                   // criaria um nó à parte e o texto ficaria fora do que é anunciado.
                   child: Semantics(
-                    label: '$rotulo\n$texto\n$_dica',
+                    label: [rotulo, ?topico, texto, _dica].join('\n'),
                     child: ExcludeSemantics(
                       // Rola a face toda quando não cabe (texto longo, tela baixa, fonte grande).
                       child: LayoutBuilder(
@@ -373,10 +386,29 @@ class _CartaoQueVira extends StatelessWidget {
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 16,
                                   ),
-                                  child: Text(
-                                    texto,
-                                    textAlign: TextAlign.center,
-                                    style: tema.textTheme.titleLarge,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      if (topico case final topico?) ...[
+                                        Text(
+                                          topico,
+                                          textAlign: TextAlign.center,
+                                          style: tema.textTheme.labelMedium
+                                              ?.copyWith(
+                                                color: tema
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                      ],
+                                      Text(
+                                        texto,
+                                        textAlign: TextAlign.center,
+                                        style: tema.textTheme.titleLarge,
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 Text(

@@ -140,6 +140,7 @@ void main() {
       'GET /api/usuarios/me': (_) =>
           json(200, {'id': 'u1', 'nome': 'Ana', 'email': 'ana@exemplo.com'}),
       'GET /api/materias': listagem(),
+      'GET /api/materias/m1/topicos': (_) => json(200, []),
       ...respostas,
     };
     await tester.pumpWidget(

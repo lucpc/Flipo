@@ -5,6 +5,7 @@ import '../widgets/botao_enviar.dart';
 import '../widgets/coluna_central.dart';
 import '../widgets/formulario_cartao.dart';
 import '../widgets/mensagem_de_erro.dart';
+import '../widgets/seletor_de_topico.dart';
 
 /// O que a [TelaEditarCartao] fez com o cartão, já gravado na API. A tela fecha devolvendo um
 /// destes, ou null se o usuário voltou sem gravar nada.
@@ -14,7 +15,9 @@ import '../widgets/mensagem_de_erro.dart';
 /// - a sessão de estudo (#13, só ativos): `resultado.aplicarEm(cartoes, arquivados: false)`,
 ///   e o cartão arquivado ou excluído sai do baralho;
 /// - o Arquivo (#23, só arquivados): `resultado.aplicarEm(cartoes, arquivados: true)`,
-///   e o cartão desarquivado ou excluído sai do baralho.
+///   e o cartão desarquivado ou excluído sai do baralho;
+/// - a sessão de um tópico: `resultado.aplicarEm(cartoes, arquivados: false, topicoId: id)`,
+///   e o cartão que foi para outro tópico ou para a matéria também sai.
 ///
 /// O [aviso], se houver, é o que a tela da matéria mostra no topo ao voltar (quadro 03e).
 sealed class ResultadoDaEdicao {
@@ -29,11 +32,18 @@ sealed class ResultadoDaEdicao {
   String? get aviso => null;
 
   /// [cartoes] com o cartão [id] trocado pela versão nova, ou fora da lista se foi excluído ou,
-  /// com [arquivados], se não está mais nesse estado. Os demais seguem na mesma ordem.
-  List<Cartao> aplicarEm(List<Cartao> cartoes, {bool? arquivados}) {
+  /// com [arquivados], se não está mais nesse estado, ou, com [topicoId], se não está mais nesse
+  /// tópico. Os demais seguem na mesma ordem.
+  List<Cartao> aplicarEm(
+    List<Cartao> cartoes, {
+    bool? arquivados,
+    String? topicoId,
+  }) {
     final novo = cartao;
     final fica =
-        novo != null && (arquivados == null || novo.arquivado == arquivados);
+        novo != null &&
+        (arquivados == null || novo.arquivado == arquivados) &&
+        (topicoId == null || novo.topicoId == topicoId);
     return [
       for (final c in cartoes)
         if (c.id != id) c else if (fica) novo,
@@ -41,7 +51,7 @@ sealed class ResultadoDaEdicao {
   }
 }
 
-/// Pergunta e resposta salvas; o estado de arquivado não mudou.
+/// Pergunta e resposta salvas, e o tópico, se mudou; o estado de arquivado não mudou.
 final class CartaoEditado extends ResultadoDaEdicao {
   const CartaoEditado(this.cartao);
 
@@ -91,18 +101,20 @@ final class CartaoExcluido extends ResultadoDaEdicao {
 enum _Acao { salvar, arquivar, excluir }
 
 /// Edição de um cartão salvo (docs/01-fluxos-de-usuario.md, seção 6, quadros 06a–06c): salvar o
-/// texto, arquivar ou desarquivar, ou excluir. Cada ação grava na hora e fecha a tela devolvendo
+/// texto e, com tópicos na matéria, o tópico escolhido no seletor; arquivar ou desarquivar; ou
+/// excluir. Cada ação grava na hora e fecha a tela devolvendo
 /// o [ResultadoDaEdicao]; se falha, a tela fica aberta com o erro.
 ///
 /// Arquivar só acontece aqui, por escolha do usuário: é decisão de produto fechada. Arquivar ou
-/// desarquivar com o texto mudado salva o texto antes, no mesmo toque; excluir descarta o texto
-/// não salvo.
+/// desarquivar com o texto ou o tópico mudados salva-os antes, no mesmo toque; excluir descarta o
+/// que não foi salvo. O cartão só muda de tópico dentro da mesma matéria.
 class TelaEditarCartao extends StatefulWidget {
   const TelaEditarCartao({
     super.key,
     required this.api,
     required this.nomeDaMateria,
     required this.cartao,
+    this.topicos = const [],
   });
 
   final ApiClient api;
@@ -110,6 +122,9 @@ class TelaEditarCartao extends StatefulWidget {
   /// Fica abaixo do título, como em "Redes de Computadores · arquivado".
   final String nomeDaMateria;
   final Cartao cartao;
+
+  /// Os tópicos da matéria, para o seletor "Tópico"; vazio, o seletor não aparece.
+  final List<Topico> topicos;
 
   @override
   State<TelaEditarCartao> createState() => _TelaEditarCartaoState();
@@ -120,6 +135,11 @@ class _TelaEditarCartaoState extends State<TelaEditarCartao> {
   // O cartão como está na API. Muda sem a tela fechar só se salvar o texto deu certo e arquivar
   // em seguida falhou: aí voltar devolve um [CartaoEditado] com ele.
   late Cartao _salvo = widget.cartao;
+  // O tópico escolhido no seletor, e o último que esta tela gravou (ou o do cartão ao abrir). Só
+  // a diferença entre os dois move o cartão: o tópico que a API devolve pode ser outro, se o
+  // cartão foi movido em outro aparelho, e salvar o texto não deve desfazer essa troca.
+  late String? _topicoId = widget.cartao.topicoId;
+  late String? _topicoSalvo = widget.cartao.topicoId;
   _Acao? _emAndamento;
   String? _erro;
 
@@ -147,15 +167,25 @@ class _TelaEditarCartaoState extends State<TelaEditarCartao> {
     }
   }
 
-  void _salvar(String pergunta, String resposta) => _executar(
-    _Acao.salvar,
-    () async => CartaoEditado(
-      await widget.api.editarCartao(_salvo.id, pergunta, resposta),
-    ),
-  );
+  /// Leva o cartão para o tópico do seletor, se o usuário o mudou. Se o que vem depois falhar, a
+  /// tela fica com a troca já salva: tentar de novo não move de novo.
+  Future<void> _moverSeMudou() async {
+    final topicoId = _topicoId;
+    if (topicoId == _topicoSalvo) return;
+    _salvo = await widget.api.moverCartao(_salvo.id, topicoId);
+    _topicoSalvo = topicoId;
+  }
 
-  /// Com o texto mudado (e válido), salva antes e depois arquiva ou desarquiva. Com algum campo
-  /// vazio, só mostra o erro.
+  // O texto vai primeiro, pelo PATCH de conteúdo; o tópico, pelo endpoint de mover, só se mudou.
+  void _salvar(String pergunta, String resposta) =>
+      _executar(_Acao.salvar, () async {
+        _salvo = await widget.api.editarCartao(_salvo.id, pergunta, resposta);
+        await _moverSeMudou();
+        return CartaoEditado(_salvo);
+      });
+
+  /// Com o texto ou o tópico mudados (e o texto válido), salva-os antes e depois arquiva ou
+  /// desarquiva. Com algum campo vazio, só mostra o erro.
   void _arquivarOuDesarquivar() {
     final valores = _formulario.currentState!.validar();
     if (valores == null) return;
@@ -172,6 +202,7 @@ class _TelaEditarCartaoState extends State<TelaEditarCartao> {
           valores.resposta,
         );
       }
+      await _moverSeMudou();
       return cartao.arquivado
           ? CartaoDesarquivado(await widget.api.desarquivarCartao(cartao.id))
           : CartaoArquivado(await widget.api.arquivarCartao(cartao.id));
@@ -256,6 +287,16 @@ class _TelaEditarCartaoState extends State<TelaEditarCartao> {
                     style: apoio,
                   ),
                   const SizedBox(height: 16),
+                  if (widget.topicos.isNotEmpty) ...[
+                    SeletorDeTopico(
+                      topicos: widget.topicos,
+                      topicoId: _topicoId,
+                      aoMudar: livre
+                          ? (id) => setState(() => _topicoId = id)
+                          : null,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   FormularioCartao(
                     key: _formulario,
                     pergunta: cartao.pergunta,

@@ -13,12 +13,21 @@ import 'editar_cartao.dart';
 /// Revisão do Arquivo (docs/01-fluxos-de-usuario.md, seção 7, quadros 07a–07d): busca só os
 /// cartões arquivados e entrega a lista ao [Baralho], como a sessão de estudo. "Desarquivar este
 /// cartão" devolve o cartão atual aos ativos e o tira do baralho; é sempre um toque deliberado,
-/// cartão a cartão. Pelo lápis se abre a edição, de onde também se exclui o cartão.
+/// cartão a cartão. Pelo lápis se abre a edição, de onde também se exclui o cartão. O Arquivo é
+/// da matéria toda: o cartão de um tópico mostra o nome dele, como na sessão de estudo.
 class TelaArquivo extends StatefulWidget {
-  const TelaArquivo({super.key, required this.api, required this.materia});
+  const TelaArquivo({
+    super.key,
+    required this.api,
+    required this.materia,
+    this.topicos = const [],
+  });
 
   final ApiClient api;
   final Materia materia;
+
+  /// Os tópicos da matéria: os nomes nos cartões e o seletor da edição.
+  final List<Topico> topicos;
 
   @override
   State<TelaArquivo> createState() => _TelaArquivoState();
@@ -125,6 +134,7 @@ class _TelaArquivoState extends State<TelaArquivo> {
           api: widget.api,
           nomeDaMateria: widget.materia.nome,
           cartao: cartao,
+          topicos: widget.topicos,
         ),
       ),
     );
@@ -182,6 +192,7 @@ class _TelaArquivoState extends State<TelaArquivo> {
     if (cartoes != null) {
       // Vazio: nada arquivado ao abrir, ou o último saiu (desarquivado ou excluído).
       final vazio = cartoes.isEmpty;
+      final nomes = {for (final t in widget.topicos) t.id: t.nome};
       // Enquanto desarquiva, qualquer saída (o voltar do AppBar, o do sistema ou "Voltar para a
       // matéria") espera: a matéria recarregaria os totais antes da mudança.
       return PopScope(
@@ -201,6 +212,7 @@ class _TelaArquivoState extends State<TelaArquivo> {
               ? 'Os cartões desarquivados voltam para "Estudar cartões".'
               : 'Sem nota, sem placar. Volte quando quiser.',
           rotuloDeRecomecar: 'Revisar de novo',
+          topicoDoCartao: (cartao) => nomes[cartao.topicoId],
           corDaBorda: Theme.of(context).colorScheme.tertiary,
           aviso: _avisoVisivel ? const Aviso(_textoDoAviso) : null,
           cantoDoCartao: _botaoDeEditar,

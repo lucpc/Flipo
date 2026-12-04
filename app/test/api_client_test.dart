@@ -186,6 +186,153 @@ void main() {
     expect(cartoes.every((c) => c.origem == 'ia' && !c.arquivado), isTrue);
   });
 
+  test('lista, cria, renomeia e apaga tópicos, com os ids codificados no '
+      'caminho', () async {
+    final api = clientRespondendo(
+      200,
+      '{"id":"t/1","nome":"Scrum","totalAtivos":3,"totalArquivados":1}',
+    );
+
+    final criado = await api.criarTopico('m/1', 'Scrum');
+    final renomeado = await api.renomearTopico('t/1', 'XP');
+    await api.apagarTopico('t/1');
+
+    expect(
+      [for (final r in requisicoes) '${r.method} ${r.url}'],
+      [
+        'POST http://api.teste/api/materias/m%2F1/topicos',
+        'PATCH http://api.teste/api/topicos/t%2F1',
+        'DELETE http://api.teste/api/topicos/t%2F1',
+      ],
+    );
+    expect(jsonDecode(requisicoes[0].body), {'nome': 'Scrum'});
+    expect(jsonDecode(requisicoes[1].body), {'nome': 'XP'});
+    expect(requisicoes[2].body, isEmpty);
+    expect(criado.id, 't/1');
+    expect(criado.nome, 'Scrum');
+    expect(criado.totalAtivos, 3);
+    expect(criado.totalArquivados, 1);
+    expect(renomeado.nome, 'Scrum');
+  });
+
+  test('lista os tópicos da matéria em ordem', () async {
+    final api = clientRespondendo(
+      200,
+      '[{"id":"t1","nome":"RUP","totalAtivos":2,"totalArquivados":0},'
+      '{"id":"t2","nome":"XP","totalAtivos":0,"totalArquivados":1}]',
+    );
+
+    final topicos = await api.listarTopicos('m/1');
+
+    expect(
+      requisicoes.single.url.toString(),
+      'http://api.teste/api/materias/m%2F1/topicos',
+    );
+    expect(requisicoes.single.method, 'GET');
+    expect([for (final t in topicos) t.nome], ['RUP', 'XP']);
+    expect(topicos[1].totalArquivados, 1);
+  });
+
+  test('o cartão traz o topicoId, null quando está direto na matéria', () {
+    Cartao ler(String topico) => Cartao.fromJson(
+      jsonDecode(
+            '{"id":"c1","pergunta":"P","resposta":"R","origem":"manual",'
+            '"arquivado":false$topico}',
+          )
+          as Map<String, dynamic>,
+    );
+
+    expect(ler(',"topicoId":"t1"').topicoId, 't1');
+    expect(ler(',"topicoId":null').topicoId, isNull);
+    expect(ler('').topicoId, isNull);
+  });
+
+  test(
+    'lista os cartões de um tópico pelo filtro topicoId, codificado',
+    () async {
+      final api = clientRespondendo(200, '[]');
+
+      await api.listarCartoes('m1', topicoId: 't 1');
+      await api.listarCartoes('m1', arquivados: true, topicoId: 't1');
+
+      expect(
+        requisicoes[0].url.toString(),
+        'http://api.teste/api/materias/m1/cartoes?arquivado=false&topicoId=t+1',
+      );
+      expect(requisicoes[0].url.queryParameters, {
+        'arquivado': 'false',
+        'topicoId': 't 1',
+      });
+      expect(requisicoes[1].url.queryParameters, {
+        'arquivado': 'true',
+        'topicoId': 't1',
+      });
+    },
+  );
+
+  test('criar um cartão manda o topicoId só quando há tópico', () async {
+    final api = clientRespondendo(
+      201,
+      '{"id":"c1","pergunta":"P","resposta":"R","origem":"manual",'
+      '"arquivado":false,"topicoId":"t1"}',
+    );
+
+    final cartao = await api.criarCartao('m1', 'P', 'R', topicoId: 't1');
+    await api.criarCartao('m1', 'P', 'R');
+
+    expect(jsonDecode(requisicoes[0].body), {
+      'pergunta': 'P',
+      'resposta': 'R',
+      'topicoId': 't1',
+    });
+    expect(jsonDecode(requisicoes[1].body), {'pergunta': 'P', 'resposta': 'R'});
+    expect(cartao.topicoId, 't1');
+  });
+
+  test('o lote manda o topicoId no topo do body, valendo para todos', () async {
+    final api = clientRespondendo(
+      201,
+      '[{"id":"c1","pergunta":"P","resposta":"R","origem":"ia",'
+      '"arquivado":false,"topicoId":"t1"}]',
+    );
+
+    final cartoes = await api.criarCartoesEmLote('m1', [
+      (pergunta: 'P', resposta: 'R'),
+    ], topicoId: 't1');
+
+    expect(jsonDecode(requisicoes.single.body), {
+      'topicoId': 't1',
+      'cartoes': [
+        {'pergunta': 'P', 'resposta': 'R'},
+      ],
+    });
+    expect(cartoes.single.topicoId, 't1');
+  });
+
+  test('mover o cartão manda o topicoId, e null explícito para voltar à '
+      'matéria', () async {
+    final api = clientRespondendo(
+      200,
+      '{"id":"c/1","pergunta":"P","resposta":"R","origem":"manual",'
+      '"arquivado":true,"topicoId":null}',
+    );
+
+    await api.moverCartao('c/1', 't1');
+    final movido = await api.moverCartao('c/1', null);
+
+    expect(
+      [for (final r in requisicoes) '${r.method} ${r.url}'],
+      [
+        'PATCH http://api.teste/api/cartoes/c%2F1/topico',
+        'PATCH http://api.teste/api/cartoes/c%2F1/topico',
+      ],
+    );
+    expect(jsonDecode(requisicoes[0].body), {'topicoId': 't1'});
+    expect(jsonDecode(requisicoes[1].body), {'topicoId': null});
+    expect(movido.topicoId, isNull);
+    expect(movido.arquivado, isTrue);
+  });
+
   test('login envia e-mail e senha e guarda o token recebido', () async {
     final api = clientRespondendo(200, '{"token":"jwt-novo"}');
 

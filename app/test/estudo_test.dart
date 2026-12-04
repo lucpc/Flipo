@@ -60,6 +60,7 @@ void main() {
         {'id': 'm1', 'nome': 'Redes', 'totalAtivos': 3, 'totalArquivados': 1},
       ]),
       'GET /api/materias/m1/cartoes': cartoes,
+      'GET /api/materias/m1/topicos': () => json(200, []),
       'POST /api/materias/m1/cartoes': () => json(201, cartao(1)),
       ...outras,
     };

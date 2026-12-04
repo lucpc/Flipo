@@ -6,6 +6,7 @@ import '../api/api_client.dart';
 import '../widgets/botao_enviar.dart';
 import '../widgets/coluna_central.dart';
 import '../widgets/mensagem_de_erro.dart';
+import '../widgets/seletor_de_topico.dart';
 import 'revisao.dart';
 
 /// Limite do texto do `gerar-ia`, em unidades UTF-16 (docs/03-contrato-api.md): o `String.length`
@@ -54,15 +55,17 @@ class _PdfGrandeDemais implements Exception {
 /// colado ou extraído de um PDF, a quantidade (digitada ou ajustada pelo − e +) e o nível;
 /// enquanto a IA gera, a tela de progresso (04d). O texto do PDF vai para o campo, onde o usuário
 /// o lê e corta antes de gerar. As sugestões seguem para a Revisão, que só grava (pelo `lote`) o
-/// que o usuário aceitar. Fecha devolvendo o aviso da Revisão para a tela da matéria; sem salvar,
-/// o usuário volta a este formulário como o deixou. Sair com texto no campo pede confirmação,
-/// porque o texto se perde.
+/// que o usuário aceitar, no destino do seletor "Tópico" (só com tópicos na matéria). Fecha
+/// devolvendo o aviso da Revisão para a tela da matéria; sem salvar, o usuário volta a este
+/// formulário como o deixou. Sair com texto no campo pede confirmação, porque o texto se perde.
 class TelaGerarIa extends StatefulWidget {
   const TelaGerarIa({
     super.key,
     required this.api,
     required this.materiaId,
     required this.nomeDaMateria,
+    this.topicos = const [],
+    this.topicoId,
     this.escolherPdf = _escolherPdfDoAparelho,
   });
 
@@ -71,6 +74,12 @@ class TelaGerarIa extends StatefulWidget {
 
   /// A matéria de destino, no texto de apoio abaixo do título.
   final String nomeDaMateria;
+
+  /// Os tópicos da matéria, para o seletor de destino; vazio, o seletor não aparece.
+  final List<Topico> topicos;
+
+  /// O destino que já vem escolhido: o tópico de onde o usuário veio, ou null se veio da matéria.
+  final String? topicoId;
 
   /// Abre o seletor de PDF. Os testes passam o seu, para não depender do plugin.
   final Future<PdfEscolhido?> Function() escolherPdf;
@@ -84,6 +93,7 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
   final _texto = TextEditingController();
   final _quantidade = TextEditingController(text: '10');
   var _nivel = NivelDeCartao.definicao;
+  late String? _topicoId = widget.topicoId;
   bool _gerando = false;
   String? _erro;
   bool _lendoPdf = false;
@@ -147,6 +157,8 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
     if (_gerando || _lendoPdf || texto.isEmpty || quantidade == null) return;
     if (_texto.text.length > limiteDoTexto) return;
     final geracao = ++_geracao;
+    // O destino de agora: voltar da Revisão e trocá-lo vale para a próxima geração.
+    final topicoId = _topicoId;
     setState(() {
       _gerando = true;
       _erro = null;
@@ -186,7 +198,7 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
           salvar: (aceitos) => widget.api.criarCartoesEmLote(widget.materiaId, [
             for (final c in aceitos)
               (pergunta: c.pergunta, resposta: c.resposta),
-          ]),
+          ], topicoId: topicoId),
         ),
       ),
     );
@@ -368,6 +380,14 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
             style: _textoDeApoio(tema),
           ),
           const SizedBox(height: 16),
+          if (widget.topicos.isNotEmpty) ...[
+            SeletorDeTopico(
+              topicos: widget.topicos,
+              topicoId: _topicoId,
+              aoMudar: (id) => setState(() => _topicoId = id),
+            ),
+            const SizedBox(height: 16),
+          ],
           TextField(
             controller: _texto,
             decoration: InputDecoration(

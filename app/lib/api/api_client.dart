@@ -45,6 +45,29 @@ class Materia {
   final int totalArquivados;
 }
 
+/// Uma parte da matéria (docs/01-fluxos-de-usuario.md, seção 3a). Um nível só: não há tópico
+/// dentro de tópico.
+class Topico {
+  Topico({
+    required this.id,
+    required this.nome,
+    required this.totalAtivos,
+    required this.totalArquivados,
+  });
+
+  factory Topico.fromJson(Map<String, dynamic> json) => Topico(
+    id: json['id'] as String,
+    nome: json['nome'] as String,
+    totalAtivos: json['totalAtivos'] as int,
+    totalArquivados: json['totalArquivados'] as int,
+  );
+
+  final String id;
+  final String nome;
+  final int totalAtivos;
+  final int totalArquivados;
+}
+
 class Cartao {
   Cartao({
     required this.id,
@@ -52,6 +75,7 @@ class Cartao {
     required this.resposta,
     required this.origem,
     required this.arquivado,
+    this.topicoId,
   });
 
   factory Cartao.fromJson(Map<String, dynamic> json) => Cartao(
@@ -60,6 +84,7 @@ class Cartao {
     resposta: json['resposta'] as String,
     origem: json['origem'] as String,
     arquivado: json['arquivado'] as bool,
+    topicoId: json['topicoId'] as String?,
   );
 
   final String id;
@@ -69,6 +94,9 @@ class Cartao {
   /// `manual` ou `ia`.
   final String origem;
   final bool arquivado;
+
+  /// O tópico da matéria onde o cartão está; null se está direto na matéria.
+  final String? topicoId;
 }
 
 /// Nível das perguntas geradas pela IA. O nome é o valor do campo `nivel` da API.
@@ -179,16 +207,60 @@ class ApiClient {
     await _requisitar('DELETE', '/api/materias/${Uri.encodeComponent(id)}');
   }
 
-  /// Cria um cartão manual, ativo, na matéria.
+  /// Os tópicos da matéria, em ordem de criação, com os totais de cada um.
+  Future<List<Topico>> listarTopicos(String materiaId) async {
+    final corpo =
+        await _requisitar(
+              'GET',
+              '/api/materias/${Uri.encodeComponent(materiaId)}/topicos',
+            )
+            as List<dynamic>;
+    return corpo
+        .map((json) => Topico.fromJson(json as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<Topico> criarTopico(String materiaId, String nome) async =>
+      Topico.fromJson(
+        await _requisitar(
+              'POST',
+              '/api/materias/${Uri.encodeComponent(materiaId)}/topicos',
+              corpo: {'nome': nome},
+            )
+            as Map<String, dynamic>,
+      );
+
+  /// Devolve o tópico renomeado, com os totais atuais.
+  Future<Topico> renomearTopico(String id, String nome) async =>
+      Topico.fromJson(
+        await _requisitar(
+              'PATCH',
+              '/api/topicos/${Uri.encodeComponent(id)}',
+              corpo: {'nome': nome},
+            )
+            as Map<String, dynamic>,
+      );
+
+  /// Apaga só o tópico: os cartões dele voltam para a matéria. Nenhum cartão é apagado.
+  Future<void> apagarTopico(String id) async {
+    await _requisitar('DELETE', '/api/topicos/${Uri.encodeComponent(id)}');
+  }
+
+  /// Cria um cartão manual, ativo, na matéria ou, com [topicoId], num tópico dela.
   Future<Cartao> criarCartao(
     String materiaId,
     String pergunta,
-    String resposta,
-  ) async => Cartao.fromJson(
+    String resposta, {
+    String? topicoId,
+  }) async => Cartao.fromJson(
     await _requisitar(
           'POST',
           '/api/materias/$materiaId/cartoes',
-          corpo: {'pergunta': pergunta, 'resposta': resposta},
+          corpo: {
+            'pergunta': pergunta,
+            'resposta': resposta,
+            'topicoId': ?topicoId,
+          },
         )
         as Map<String, dynamic>,
   );
@@ -222,17 +294,20 @@ class ApiClient {
     ];
   }
 
-  /// Grava os [cartoes] aceitos na Revisão da IA, todos ou nenhum. O backend os marca com
-  /// `origem: "ia"` e ativos, e os devolve na mesma ordem.
+  /// Grava os [cartoes] aceitos na Revisão da IA, todos ou nenhum, na matéria ou, com
+  /// [topicoId], num tópico dela. O backend os marca com `origem: "ia"` e ativos, e os devolve na
+  /// mesma ordem.
   Future<List<Cartao>> criarCartoesEmLote(
     String materiaId,
-    List<PerguntaEResposta> cartoes,
-  ) async {
+    List<PerguntaEResposta> cartoes, {
+    String? topicoId,
+  }) async {
     final corpo =
         await _requisitar(
               'POST',
               '/api/materias/${Uri.encodeComponent(materiaId)}/cartoes/lote',
               corpo: {
+                'topicoId': ?topicoId,
                 'cartoes': [
                   for (final c in cartoes)
                     {'pergunta': c.pergunta, 'resposta': c.resposta},
@@ -266,16 +341,21 @@ class ApiClient {
     );
   }
 
-  /// Os cartões ativos da matéria (sessão de estudo) ou, com [arquivados], os do Arquivo.
+  /// Os cartões ativos da matéria (sessão de estudo) ou, com [arquivados], os do Arquivo. Sem
+  /// [topicoId], vêm os da matéria toda, com e sem tópico; com ele, só os do tópico.
   Future<List<Cartao>> listarCartoes(
     String materiaId, {
     bool arquivados = false,
+    String? topicoId,
   }) async {
+    final filtroDoTopico = topicoId == null
+        ? ''
+        : '&topicoId=${Uri.encodeQueryComponent(topicoId)}';
     final corpo =
         await _requisitar(
               'GET',
               '/api/materias/${Uri.encodeComponent(materiaId)}/cartoes'
-                  '?arquivado=$arquivados',
+                  '?arquivado=$arquivados$filtroDoTopico',
             )
             as List<dynamic>;
     return corpo
@@ -296,6 +376,18 @@ class ApiClient {
         )
         as Map<String, dynamic>,
   );
+
+  /// Leva o cartão para o tópico [topicoId], da mesma matéria, ou, com null, direto para a
+  /// matéria. Não muda o conteúdo nem o estado de arquivado.
+  Future<Cartao> moverCartao(String id, String? topicoId) async =>
+      Cartao.fromJson(
+        await _requisitar(
+              'PATCH',
+              '/api/cartoes/${Uri.encodeComponent(id)}/topico',
+              corpo: {'topicoId': topicoId},
+            )
+            as Map<String, dynamic>,
+      );
 
   /// Tira o cartão do estudo e o põe no Arquivo. Só por ação deliberada do usuário, na edição do
   /// cartão: nunca automaticamente, nem durante o estudo.

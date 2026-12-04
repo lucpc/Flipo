@@ -63,6 +63,7 @@ void main() {
           'totalArquivados': total(true),
         },
       ]),
+      'GET /api/materias/m1/topicos' => json(200, []),
       'GET /api/materias/m1/cartoes' => json(200, [
         for (final c in cartoes)
           if ('${c['arquivado']}' == r.url.queryParameters['arquivado']) c,
