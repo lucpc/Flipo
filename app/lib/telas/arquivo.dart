@@ -222,7 +222,7 @@ class _TelaArquivoState extends State<TelaArquivo> {
     }
     final erro = _erro;
     return Scaffold(
-      appBar: AppBar(title: const Text('Arquivo')),
+      appBar: CabecalhoCentral(AppBar(title: const Text('Arquivo'))),
       body: SafeArea(
         child: ColunaCentral(
           child: Center(

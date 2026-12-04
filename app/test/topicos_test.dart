@@ -4,6 +4,7 @@ import 'package:flipo/main.dart';
 import 'package:flipo/telas/editar_cartao.dart';
 import 'package:flipo/telas/estudo.dart';
 import 'package:flipo/telas/materias.dart';
+import 'package:flipo/widgets/coluna_central.dart';
 import 'package:flipo/widgets/seletor_de_topico.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -404,6 +405,38 @@ void main() {
       expect(find.text('Você passou pelos cartões ativos'), findsOneWidget);
       await tocar(tester, find.text('Voltar para o tópico'));
       expect(find.byType(TelaTopico), findsOneWidget);
+    });
+
+    testWidgets('em tela larga, o cabeçalho de duas linhas fica na coluna do '
+        'conteúdo, mesmo com fonte grande', (tester) async {
+      await abrirTopico(tester, 'Scrum');
+      tester.view.physicalSize = const Size(1280, 800);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const esquerda = (1280 - ColunaCentral.larguraMaxima) / 2;
+      const direita = esquerda + ColunaCentral.larguraMaxima;
+      for (final escala in [1.0, 2.0, 3.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = escala;
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull, reason: 'escala $escala');
+        final barra = tester.getRect(find.byType(AppBar));
+        expect(barra.width, 1280, reason: 'escala $escala');
+        final conteudo = tester.getRect(find.byType(NavigationToolbar));
+        expect(conteudo.left, esquerda, reason: 'escala $escala');
+        expect(conteudo.right, direita, reason: 'escala $escala');
+        for (final alvo in [
+          find.byType(BackButton),
+          find.byTooltip('Mais opções'),
+          find.text(materia),
+          find.text('Scrum'),
+        ]) {
+          final r = tester.getRect(alvo);
+          expect(r.left, greaterThanOrEqualTo(esquerda), reason: '$alvo');
+          expect(r.right, lessThanOrEqualTo(direita), reason: '$alvo');
+          expect(r.top, greaterThanOrEqualTo(barra.top), reason: '$alvo');
+          expect(r.bottom, lessThanOrEqualTo(barra.bottom), reason: '$alvo');
+        }
+      }
     });
 
     testWidgets('"Renomear tópico" no menu ⋮ troca o nome, aqui e na matéria', (
