@@ -109,20 +109,16 @@ void main() {
       .selected
       .single;
 
-  /// O número entre − e + do seletor de quantidade.
-  String quantidade(WidgetTester tester) => tester
-      .widget<Text>(
-        find.descendant(
-          of: find.ancestor(
-            of: find.byTooltip('Menos cartões'),
-            matching: find.byType(Row),
-          ),
-          matching: find.byWidgetPredicate(
-            (w) => w is Text && int.tryParse(w.data ?? '') != null,
-          ),
-        ),
-      )
-      .data!;
+  /// O campo de quantidade, entre − e +.
+  final campoQuantidade = find.widgetWithText(
+    TextField,
+    'Quantidade de cartões',
+  );
+
+  String quantidade(WidgetTester tester) =>
+      tester.widget<TextField>(campoQuantidade).controller!.text;
+
+  const erroDaQuantidade = 'Escolha de 1 a 40';
 
   Future<void> tocarVezes(WidgetTester tester, String tooltip, int n) async {
     for (var i = 0; i < n; i++) {
@@ -224,6 +220,94 @@ void main() {
     expect(quantidade(tester), '40');
     expect(iconeHabilitado(tester, 'Mais cartões'), isFalse);
     expect(iconeHabilitado(tester, 'Menos cartões'), isTrue);
+    expect(find.text(erroDaQuantidade), findsNothing);
+  });
+
+  testWidgets('a quantidade pode ser digitada, e − e + partem do número '
+      'digitado', (tester) async {
+    await abrirGerarIa(tester, {gerarIa: sugestoes});
+    await tester.enterText(campoTexto, 'Texto sobre UDP.');
+
+    await tester.enterText(campoQuantidade, '25');
+    await tester.pump();
+    expect(quantidade(tester), '25');
+    expect(find.text(erroDaQuantidade), findsNothing);
+    expect(habilitado(tester, botao('Gerar sugestões')), isTrue);
+
+    await tocarVezes(tester, 'Mais cartões', 1);
+    expect(quantidade(tester), '26');
+    await tocarVezes(tester, 'Menos cartões', 3);
+    expect(quantidade(tester), '23');
+
+    // Só dígitos: o resto não entra.
+    await tester.enterText(campoQuantidade, '-5,');
+    await tester.pump();
+    expect(quantidade(tester), '5');
+    await tester.enterText(campoQuantidade, '1a2');
+    await tester.pump();
+    expect(quantidade(tester), '12');
+    // Até dois dígitos: um número enorme não entra.
+    await tester.enterText(campoQuantidade, '123456789012345678901234');
+    await tester.pump();
+    expect(quantidade(tester), '12');
+    expect(iconeHabilitado(tester, 'Menos cartões'), isTrue);
+
+    await tester.enterText(campoQuantidade, '5');
+    await tester.pump();
+    await tester.tap(botao('Gerar sugestões'));
+    await tester.pumpAndSettle();
+
+    expect(corposDe(gerarIa), [
+      {'texto': 'Texto sobre UDP.', 'quantidade': 5, 'nivel': 'definicao'},
+    ]);
+    expect(find.text('Revisar sugestões (3)'), findsOneWidget);
+  });
+
+  testWidgets('fora de 1 a 40 ou vazio, o campo avisa e não deixa gerar; − e '
+      '+ voltam para o intervalo', (tester) async {
+    await abrirGerarIa(tester, {});
+    await tester.enterText(campoTexto, 'Texto sobre UDP.');
+
+    for (final (digitado, menos, mais, corrigido) in [
+      // Vazio conta como 0.
+      ('', false, true, '1'),
+      ('0', false, true, '1'),
+      ('41', true, false, '40'),
+      ('99', true, false, '40'),
+    ]) {
+      await tester.enterText(campoQuantidade, digitado);
+      await tester.pump();
+      expect(find.text(erroDaQuantidade), findsOneWidget, reason: digitado);
+      expect(
+        habilitado(tester, botao('Gerar sugestões')),
+        isFalse,
+        reason: digitado,
+      );
+      expect(iconeHabilitado(tester, 'Menos cartões'), menos, reason: digitado);
+      expect(iconeHabilitado(tester, 'Mais cartões'), mais, reason: digitado);
+
+      await tocarVezes(tester, menos ? 'Menos cartões' : 'Mais cartões', 1);
+      expect(quantidade(tester), corrigido, reason: digitado);
+      expect(find.text(erroDaQuantidade), findsNothing, reason: digitado);
+      expect(
+        habilitado(tester, botao('Gerar sugestões')),
+        isTrue,
+        reason: digitado,
+      );
+    }
+
+    // Os limites valem.
+    for (final digitado in ['1', '40', '07']) {
+      await tester.enterText(campoQuantidade, digitado);
+      await tester.pump();
+      expect(find.text(erroDaQuantidade), findsNothing, reason: digitado);
+      expect(
+        habilitado(tester, botao('Gerar sugestões')),
+        isTrue,
+        reason: digitado,
+      );
+    }
+    expect(requisicoes.where((r) => r.method == 'POST'), isEmpty);
   });
 
   testWidgets('o texto para em 20 000 unidades UTF-16', (tester) async {
@@ -290,7 +374,9 @@ void main() {
     );
     await tester.pump();
 
-    final campo = tester.widget<EditableText>(find.byType(EditableText));
+    final campo = tester.widget<EditableText>(
+      find.descendant(of: campoTexto, matching: find.byType(EditableText)),
+    );
     expect(campo.controller.text, '$antesかん');
     expect(
       campo.controller.value.composing,
@@ -574,6 +660,19 @@ void main() {
     ) async {
       await abrirGerarIa(tester, {});
       await tester.enterText(campoTexto, '  \n ');
+      await tester.pump();
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.text(pergunta), findsNothing);
+      expect(find.text('Como você quer criar?'), findsOneWidget);
+    });
+
+    testWidgets('só mexer na quantidade não pede confirmação: o que se perde '
+        'é o texto', (tester) async {
+      await abrirGerarIa(tester, {});
+      await tester.enterText(campoQuantidade, '25');
       await tester.pump();
 
       await tester.pageBack();

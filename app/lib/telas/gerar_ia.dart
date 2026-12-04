@@ -17,6 +17,7 @@ const limiteDoTexto = 20000;
 /// veria um erro de rede.
 const tamanhoMaximoDoPdf = 10 * 1024 * 1024;
 
+/// A quantidade de cartões aceita pelo `gerar-ia` (docs/03-contrato-api.md).
 const _quantidadeMinima = 1;
 const _quantidadeMaxima = 40;
 
@@ -50,11 +51,12 @@ class _PdfGrandeDemais implements Exception {
 }
 
 /// Gerar com IA (docs/01-fluxos-de-usuario.md, seção 4b, quadros 04c e 04d do Figma): o texto
-/// colado ou extraído de um PDF, a quantidade e o nível; enquanto a IA gera, a tela de progresso
-/// (04d). O texto do PDF vai para o campo, onde o usuário o lê e corta antes de gerar. As
-/// sugestões seguem para a Revisão, que só grava (pelo `lote`) o que o usuário aceitar. Fecha
-/// devolvendo o aviso da Revisão para a tela da matéria; sem salvar, o usuário volta a este
-/// formulário como o deixou. Sair com texto no campo pede confirmação, porque o texto se perde.
+/// colado ou extraído de um PDF, a quantidade (digitada ou ajustada pelo − e +) e o nível;
+/// enquanto a IA gera, a tela de progresso (04d). O texto do PDF vai para o campo, onde o usuário
+/// o lê e corta antes de gerar. As sugestões seguem para a Revisão, que só grava (pelo `lote`) o
+/// que o usuário aceitar. Fecha devolvendo o aviso da Revisão para a tela da matéria; sem salvar,
+/// o usuário volta a este formulário como o deixou. Sair com texto no campo pede confirmação,
+/// porque o texto se perde.
 class TelaGerarIa extends StatefulWidget {
   const TelaGerarIa({
     super.key,
@@ -80,7 +82,7 @@ class TelaGerarIa extends StatefulWidget {
 class _TelaGerarIaState extends State<TelaGerarIa> {
   // Fica aqui, e não no campo, para o texto sobreviver à tela de progresso.
   final _texto = TextEditingController();
-  var _quantidade = 10;
+  final _quantidade = TextEditingController(text: '10');
   var _nivel = NivelDeCartao.definicao;
   bool _gerando = false;
   String? _erro;
@@ -112,12 +114,37 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
   @override
   void dispose() {
     _texto.dispose();
+    _quantidade.dispose();
     super.dispose();
+  }
+
+  /// O número do campo de quantidade, ou null se vazio (só aceita até dois dígitos).
+  int? get _quantidadeDigitada => int.tryParse(_quantidade.text);
+
+  /// A quantidade a pedir, ou null se o campo está fora de 1 a 40 ou vazio.
+  int? get _quantidadeValida => switch (_quantidadeDigitada) {
+    final n? when n >= _quantidadeMinima && n <= _quantidadeMaxima => n,
+    _ => null,
+  };
+
+  /// − e +: somam [passo] ao número do campo (vazio conta como 0), sempre para dentro de 1 a 40.
+  void _mudarQuantidade(int passo) {
+    final n = ((_quantidadeDigitada ?? 0) + passo).clamp(
+      _quantidadeMinima,
+      _quantidadeMaxima,
+    );
+    setState(
+      () => _quantidade.value = TextEditingValue(
+        text: '$n',
+        selection: TextSelection.collapsed(offset: '$n'.length),
+      ),
+    );
   }
 
   Future<void> _gerar() async {
     final texto = _texto.text.trim();
-    if (_gerando || _lendoPdf || texto.isEmpty) return;
+    final quantidade = _quantidadeValida;
+    if (_gerando || _lendoPdf || texto.isEmpty || quantidade == null) return;
     if (_texto.text.length > limiteDoTexto) return;
     final geracao = ++_geracao;
     setState(() {
@@ -130,7 +157,7 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
       sugestoes = await widget.api.gerarIa(
         widget.materiaId,
         texto,
-        _quantidade,
+        quantidade,
         _nivel,
       );
     } catch (e) {
@@ -328,6 +355,8 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
     final caracteres = _texto.text.length;
     final noLimite = caracteres >= limiteDoTexto;
     final pdfLido = _pdfLido;
+    final quantidade = _quantidadeDigitada;
+    final quantidadeValida = _quantidadeValida != null;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       child: Column(
@@ -403,31 +432,54 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
           ],
           MensagemDeErro(_erroDoPdf),
           const SizedBox(height: 24),
-          Text('Quantidade de cartões', style: tema.textTheme.titleSmall),
-          const SizedBox(height: 8),
+          // O rótulo fica no próprio campo, como o do texto: à vista e lido junto com o número.
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              IconButton.outlined(
-                onPressed: _quantidade > _quantidadeMinima
-                    ? () => setState(() => _quantidade--)
-                    : null,
-                tooltip: 'Menos cartões',
-                icon: const Icon(Icons.remove),
-              ),
-              SizedBox(
-                width: 56,
-                child: Text(
-                  '$_quantidade',
-                  textAlign: TextAlign.center,
-                  style: tema.textTheme.titleLarge,
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: IconButton.outlined(
+                  onPressed:
+                      quantidade != null && quantidade > _quantidadeMinima
+                      ? () => _mudarQuantidade(-1)
+                      : null,
+                  tooltip: 'Menos cartões',
+                  icon: const Icon(Icons.remove),
                 ),
               ),
-              IconButton.outlined(
-                onPressed: _quantidade < _quantidadeMaxima
-                    ? () => setState(() => _quantidade++)
-                    : null,
-                tooltip: 'Mais cartões',
-                icon: const Icon(Icons.add),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _quantidade,
+                  decoration: InputDecoration(
+                    labelText: 'Quantidade de cartões',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    errorText: quantidadeValida
+                        ? null
+                        : 'Escolha de $_quantidadeMinima a $_quantidadeMaxima',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: tema.textTheme.titleLarge,
+                  keyboardType: TextInputType.number,
+                  // Dois dígitos bastam para o máximo, 40.
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(2),
+                  ],
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: IconButton.outlined(
+                  onPressed:
+                      quantidade == null || quantidade < _quantidadeMaxima
+                      ? () => _mudarQuantidade(1)
+                      : null,
+                  tooltip: 'Mais cartões',
+                  icon: const Icon(Icons.add),
+                ),
               ),
             ],
           ),
@@ -464,7 +516,8 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
             aoPressionar:
                 _lendoPdf ||
                     _texto.text.trim().isEmpty ||
-                    caracteres > limiteDoTexto
+                    caracteres > limiteDoTexto ||
+                    !quantidadeValida
                 ? null
                 : _gerar,
           ),

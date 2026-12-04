@@ -115,7 +115,9 @@ tela de Revisão (seção 4c) com um único cartão pré-carregado (04b).
   onde o usuário o lê e corta o que não interessa antes de gerar. Se passar do limite do campo
   (20 000 caracteres), o contador avisa e o botão só ativa depois do corte. PDF digitalizado, sem
   texto selecionável, não tem o que extrair: o app avisa e o usuário pode colar o texto à mão.
-- **Quantidade de cartões**: seletor com − e +, padrão 10.
+- **Quantidade de cartões**: campo numérico entre os botões − e +, padrão 10, de 1 a 40 (como o
+  `gerar-ia`). O número pode ser digitado ou ajustado pelos botões. Vazio ou fora do intervalo, o
+  campo avisa e "Gerar sugestões" fica desabilitado.
 - **Nível**: "definição simples" (padrão) ou "aplicação" (aplicação/raciocínio).
 - Botão "Gerar sugestões". Enquanto a IA trabalha, uma tela de progresso avisa: "A IA está
   lendo o seu texto. Nada será salvo até você revisar cada cartão." (04d)
@@ -125,15 +127,21 @@ tela de Revisão (seção 4c) com um único cartão pré-carregado (04b).
 - Sair da tela com texto no campo pede confirmação ("Sair sem gerar?"), porque o texto se perde.
 
 ### 4c. Revisão (tela comum aos dois caminhos, 04b, 04e, 04f)
-- Cabeçalho "Revisar sugestões (N)" com o lembrete "Nada foi salvo ainda — aceite, edite ou
-  descarte".
+- Cabeçalho "Revisar sugestões (N)", onde N é o total de sugestões, contando as descartadas, com
+  o lembrete "Nada foi salvo ainda — aceite, edite ou descarte".
 - Cada cartão mostra o selo de origem (IA ou manual), o estado (pendente, aceito, editado e
-  aceito, descartado) e três ações rápidas: aceitar, editar, descartar. Editar abre o mesmo
+  aceito) e três ações rápidas: aceitar, editar, descartar. Editar abre o mesmo
   formulário de edição (04f) e, ao salvar, o cartão fica "editado e aceito".
+- Descartar tira o cartão da lista e mostra o aviso "Sugestão descartada" ("Cartão descartado"
+  na criação manual), com "Desfazer", que devolve o cartão ao mesmo lugar, no estado em que
+  estava. O aviso some sozinho, e um novo descarte troca o aviso anterior.
 - Com 2 ou mais pendentes, o botão "Aceitar pendentes (N)" acima da lista aceita todos de uma
   vez. Editar e descartar continuam cartão a cartão.
-- Rodapé com o resumo ("8 aceitos · 1 descartado · 1 pendente") e o botão
-  "Confirmar revisão (N cartões)", onde N é o número de aceitos.
+- Rodapé com o resumo ("8 aceitos · 1 descartado · 1 pendente"), que continua contando os
+  descartados, e o botão "Confirmar revisão (N cartões)", onde N é o número de aceitos.
+- Com pendentes, "Confirmar revisão" pergunta antes: "N sugestões pendentes não serão salvas."
+  (no singular, "1 sugestão pendente não será salva."), com "Voltar para revisar" e "Salvar só
+  os aceitos". Sem pendentes, confirma direto.
 - Só ao confirmar a revisão os cartões aceitos são persistidos, sempre na lista de **ativos**
   da matéria (no tópico escolhido como destino, se houver), com o campo `origem` marcado como `manual` ou `ia` conforme o caso. Pendentes e
   descartados não são salvos.
