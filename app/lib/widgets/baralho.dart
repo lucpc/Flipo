@@ -127,8 +127,8 @@ class _BaralhoState extends State<Baralho> {
   // esquerda não volta. Chegam pelo foco do baralho, então a edição ou um diálogo aberto por cima
   // fica com as próprias teclas. Espaço só vira com o foco no próprio baralho: num botão focado
   // pelo Tab, Espaço e Enter continuam sendo do botão. As setas valem com o foco em qualquer
-  // ponto do baralho (não há campo de texto nele). Segurar a tecla não repete: os botões também
-  // não repetem.
+  // ponto do baralho (não há campo de texto nele). Segurar a tecla não repete: um toque é um
+  // cartão.
   KeyEventResult _atalho(FocusNode foco, KeyEvent evento) {
     final teclado = HardwareKeyboard.instance;
     final virar =

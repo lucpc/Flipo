@@ -34,6 +34,7 @@ void main() {
     Widget Function(Cartao)? canto,
     Color? Function(ColorScheme)? borda,
     bool animacoesReduzidas = false,
+    void Function(KeyEvent evento)? teclasQueSobem,
   }) async {
     var lista = cartoes;
     await tester.pumpWidget(
@@ -46,26 +47,33 @@ void main() {
           child: filho!,
         ),
         home: StatefulBuilder(
-          builder: (context, setState) => Baralho(
-            cartoes: lista,
-            titulo: titulo,
-            posicao: (n, total) => '$materia · cartão $n de $total',
-            tituloDoFim: 'Fim do Arquivo',
-            apoioDoFim: 'Sem nota.',
-            corDaBorda: borda?.call(Theme.of(context).colorScheme),
-            cantoDoCartao: canto,
-            acaoDoCartao: comAcao
-                ? (atual) => OutlinedButton(
-                    onPressed: () =>
-                        setState(() => lista = [...lista]..remove(atual)),
-                    child: const Text('Desarquivar este cartão'),
-                  )
-                : mudar != null
-                ? (_) => OutlinedButton(
-                    onPressed: () => setState(() => lista = mudar(lista)),
-                    child: const Text('Mudar a lista'),
-                  )
-                : null,
+          builder: (context, setState) => Focus(
+            // As teclas que o baralho deixa passar sobem para cá.
+            onKeyEvent: (_, evento) {
+              teclasQueSobem?.call(evento);
+              return KeyEventResult.ignored;
+            },
+            child: Baralho(
+              cartoes: lista,
+              titulo: titulo,
+              posicao: (n, total) => '$materia · cartão $n de $total',
+              tituloDoFim: 'Fim do Arquivo',
+              apoioDoFim: 'Sem nota.',
+              corDaBorda: borda?.call(Theme.of(context).colorScheme),
+              cantoDoCartao: canto,
+              acaoDoCartao: comAcao
+                  ? (atual) => OutlinedButton(
+                      onPressed: () =>
+                          setState(() => lista = [...lista]..remove(atual)),
+                      child: const Text('Desarquivar este cartão'),
+                    )
+                  : mudar != null
+                  ? (_) => OutlinedButton(
+                      onPressed: () => setState(() => lista = mudar(lista)),
+                      child: const Text('Mudar a lista'),
+                    )
+                  : null,
+            ),
           ),
         ),
       ),
@@ -540,8 +548,16 @@ void main() {
 
     testWidgets('com Alt, Ctrl ou Shift, as teclas não são do baralho (ex.: '
         'Alt+seta é o voltar do navegador)', (tester) async {
-      await abrirBaralho(tester, [cartao('a'), cartao('b')]);
+      final queSobem = <LogicalKeyboardKey>[];
+      await abrirBaralho(
+        tester,
+        [cartao('a'), cartao('b')],
+        teclasQueSobem: (evento) {
+          if (evento is KeyDownEvent) queSobem.add(evento.logicalKey);
+        },
+      );
       await tecla(tester, direita);
+      queSobem.clear();
 
       for (final modificador in [
         LogicalKeyboardKey.altLeft,
@@ -556,6 +572,8 @@ void main() {
         expect(find.text('Redes · cartão 2 de 2'), findsOneWidget);
         expect(rotulo, findsOneWidget);
       }
+      // O baralho não consome as combinações: elas seguem adiante (ex.: para o navegador).
+      expect(queSobem.where((k) => k == esquerda || k == espaco), hasLength(6));
     });
 
     testWidgets('segurar a tecla não repete o atalho', (tester) async {
