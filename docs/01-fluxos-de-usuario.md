@@ -196,6 +196,12 @@ a Revisão volta para a matéria quando o aviso "Cartão salvo" sai (ou na hora,
 - Interação: tocar no cartão vira ele (pergunta ↔ resposta), com o rótulo "pergunta" ou
   "resposta" e a dica "toque para virar"; o botão "Próximo cartão" avança e, ao lado dele,
   "Cartão anterior" volta (desabilitado no primeiro cartão). O cartão sempre chega pela pergunta.
+- Atalhos de teclado, em qualquer plataforma com teclado físico: **Espaço** vira o cartão, **seta
+  para a direita** é "Próximo cartão" e **seta para a esquerda** é "Cartão anterior" (no primeiro
+  cartão, não faz nada). Fazem só o que os botões fazem: no fim, nenhum deles age, e segurar a
+  tecla não repete. Num botão focado pelo Tab, Espaço e Enter acionam o botão; as setas continuam
+  valendo. Com Alt, Ctrl ou Shift, as teclas ficam com o sistema (Alt+seta é o voltar do
+  navegador), e uma tela aberta por cima (a edição, um diálogo) fica com as próprias teclas.
 - **Não há avaliação obrigatória por cartão.** O fluxo é passivo — ver e avançar, sem fricção.
 - Um ícone discreto de lápis no canto do cartão abre a edição (seção 6) sem perder o lugar na
   sessão.
@@ -230,7 +236,8 @@ Tela de edição contém:
 - O Arquivo é da matéria toda, com e sem tópico. O cartão de um tópico mostra o nome do tópico,
   como na sessão de estudo, e desarquivado volta para o mesmo tópico.
 - Usa apenas os cartões com `arquivado = true` e funciona como a sessão de estudo: tocar vira
-  o cartão, "Próximo cartão" avança, "Cartão anterior" volta, sem avaliação obrigatória.
+  o cartão, "Próximo cartão" avança, "Cartão anterior" volta, sem avaliação obrigatória. Os
+  atalhos de teclado são os mesmos (seção 5): Espaço vira, as setas avançam e voltam.
 - Abaixo do cartão, logo acima de "Próximo cartão", o botão **"Desarquivar este cartão"**
   devolve o cartão para os ativos. O cartão sai do Arquivo e a revisão segue para o próximo,
   com o aviso "Cartão devolvido para os ativos" entre o cabeçalho e o cartão, que some sozinho
