@@ -164,7 +164,9 @@ Body: { "topicoId", "cartoes": [{ "pergunta", "resposta" }] }
 // topicoId opcional, vale para o lote todo: ausente ou null = direto na matéria. Tópico de outra
 // matéria → 404. O gerar-ia não recebe tópico: não grava nada, e o destino só importa no lote.
 // os cartões que o usuário aceitou/editou na tela de revisão: de 1 a 40 (o máximo de um
-// gerar-ia), cada um com a mesma validação do POST .../cartoes. Fora disso → 400.
+// gerar-ia), cada um com a mesma validação do POST .../cartoes. Fora disso → 400. O app chama
+// o lote a cada aceite: com um cartão no "Aceitar" (ou no "Salvar" da edição), com os pendentes
+// no "Aceitar pendentes".
 201 → [{ "id", "pergunta", "resposta", "origem": "ia", "arquivado": false, "topicoId" }]
 // na mesma ordem do body
 404 → matéria inexistente ou de outro usuário
@@ -214,7 +216,9 @@ grava nada diretamente no banco — sempre passa pela aprovação explícita do 
 não grava nada em caso algum, nem quando o gerador falha.
 
 O `lote` é tudo ou nada: grava todos os cartões numa transação só. Se um cartão é inválido (400)
-ou o banco recusa algum deles, nenhum fica gravado.
+ou o banco recusa algum deles, nenhum fica gravado. O "Desfazer" de um aceite na Revisão apaga
+cada cartão gravado pelo `DELETE /api/cartoes/{id}`, com os ids que o `lote` (ou o
+`POST .../cartoes`) devolveu.
 
 **Origem no `lote`:** o cliente não manda `origem`. Todo cartão do `lote` é gravado com
 `origem: "ia"`, inclusive a sugestão que o usuário editou antes de aceitar, e sempre ativo; um

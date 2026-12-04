@@ -54,10 +54,11 @@ class _PdfGrandeDemais implements Exception {
 /// Gerar com IA (docs/01-fluxos-de-usuario.md, seção 4b, quadros 04c e 04d do Figma): o texto
 /// colado ou extraído de um PDF, a quantidade (digitada ou ajustada pelo − e +) e o nível;
 /// enquanto a IA gera, a tela de progresso (04d). O texto do PDF vai para o campo, onde o usuário
-/// o lê e corta antes de gerar. As sugestões seguem para a Revisão, que só grava (pelo `lote`) o
-/// que o usuário aceitar, no destino do seletor "Tópico" (só com tópicos na matéria). Fecha
-/// devolvendo o aviso da Revisão para a tela da matéria; sem salvar, o usuário volta a este
-/// formulário como o deixou. Sair com texto no campo pede confirmação, porque o texto se perde.
+/// o lê e corta antes de gerar. As sugestões seguem para a Revisão, que só grava (pelo `lote`, um
+/// cartão por aceite) o que o usuário aceitar, no destino do seletor "Tópico" (só com tópicos na
+/// matéria). Quando a Revisão termina, fecha devolvendo o fim dela para a tela da matéria; se o
+/// usuário volta dela sem salvar, encontra este formulário como o deixou. Sair com texto no campo
+/// pede confirmação, porque o texto se perde.
 class TelaGerarIa extends StatefulWidget {
   const TelaGerarIa({
     super.key,
@@ -184,7 +185,7 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
     if (!mounted || geracao != _geracao) return;
     setState(() => _gerando = false);
 
-    final aviso = await Navigator.of(context).push<String>(
+    final fim = await Navigator.of(context).push<FimDaRevisao>(
       MaterialPageRoute(
         builder: (_) => TelaRevisao(
           sugestoes: [
@@ -195,15 +196,23 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
                 origem: 'ia',
               ),
           ],
-          salvar: (aceitos) => widget.api.criarCartoesEmLote(widget.materiaId, [
-            for (final c in aceitos)
-              (pergunta: c.pergunta, resposta: c.resposta),
-          ], topicoId: topicoId),
+          salvar: (aceitos) async => [
+            for (final c in await widget.api.criarCartoesEmLote(
+              widget.materiaId,
+              [
+                for (final a in aceitos)
+                  (pergunta: a.pergunta, resposta: a.resposta),
+              ],
+              topicoId: topicoId,
+            ))
+              c.id,
+          ],
+          apagar: widget.api.excluirCartao,
         ),
       ),
     );
-    // Salvou: volta direto para a matéria. Sem aviso, o usuário voltou da Revisão para cá.
-    if (aviso != null && mounted) Navigator.of(context).pop(aviso);
+    // A Revisão terminou: volta direto para a matéria. Sem o fim, o usuário voltou dela para cá.
+    if (fim != null && mounted) Navigator.of(context).pop(fim);
   }
 
   /// Escolhe um PDF e põe o texto dele no campo, perguntando antes se o campo já tinha texto. Num

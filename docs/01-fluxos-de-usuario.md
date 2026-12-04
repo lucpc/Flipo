@@ -107,7 +107,8 @@ Sem tópicos na matéria, o seletor não aparece.
 ### 4a. Criação manual (04a)
 Formulário com campo de pergunta e campo de resposta, com a matéria de destino no texto de apoio
 abaixo do título ("Redes de Computadores · criação manual"). Ao confirmar, vai direto para a
-tela de Revisão (seção 4c) com um único cartão pré-carregado (04b).
+tela de Revisão (seção 4c) com um único cartão pré-carregado, pendente (04b): "Aceitar" o salva, e
+a Revisão volta para a matéria quando o aviso "Cartão salvo" sai (ou na hora, pelo voltar).
 
 ### 4b. Gerar com IA (04c, 04d)
 - A matéria de destino aparece no texto de apoio abaixo do título, como na criação manual.
@@ -127,24 +128,45 @@ tela de Revisão (seção 4c) com um único cartão pré-carregado (04b).
 - Sair da tela com texto no campo pede confirmação ("Sair sem gerar?"), porque o texto se perde.
 
 ### 4c. Revisão (tela comum aos dois caminhos, 04b, 04e, 04f)
-- Cabeçalho "Revisar sugestões (N)", onde N é o total de sugestões, contando as descartadas, com
-  o lembrete "Nada foi salvo ainda — aceite, edite ou descarte".
-- Cada cartão mostra o selo de origem (IA ou manual), o estado (pendente, aceito, editado e
-  aceito) e três ações rápidas: aceitar, editar, descartar. Editar abre o mesmo
-  formulário de edição (04f) e, ao salvar, o cartão fica "editado e aceito".
-- Descartar tira o cartão da lista e mostra o aviso "Sugestão descartada" ("Cartão descartado"
-  na criação manual), com "Desfazer", que devolve o cartão ao mesmo lugar, no estado em que
-  estava. O aviso some sozinho, e um novo descarte troca o aviso anterior.
-- Com 2 ou mais pendentes, o botão "Aceitar pendentes (N)" acima da lista aceita todos de uma
-  vez. Editar e descartar continuam cartão a cartão.
-- Rodapé com o resumo ("8 aceitos · 1 descartado · 1 pendente"), que continua contando os
-  descartados, e o botão "Confirmar revisão (N cartões)", onde N é o número de aceitos.
-- Com pendentes, "Confirmar revisão" pergunta antes: "N sugestões pendentes não serão salvas."
-  (no singular, "1 sugestão pendente não será salva."), com "Voltar para revisar" e "Salvar só
-  os aceitos". Sem pendentes, confirma direto.
-- Só ao confirmar a revisão os cartões aceitos são persistidos, sempre na lista de **ativos**
-  da matéria (no tópico escolhido como destino, se houver), com o campo `origem` marcado como `manual` ou `ia` conforme o caso. Pendentes e
-  descartados não são salvos.
+- Cabeçalho "Revisar sugestões (N)", onde N é o total de sugestões, contando as salvas e as
+  descartadas, com o texto de apoio "Nada é salvo sem o seu Aceitar".
+- Cada cartão mostra o selo de origem (IA ou manual), o estado (pendente, ou salvando enquanto a
+  gravação está no ar) e três ações rápidas: aceitar, editar, descartar. Enquanto o cartão está
+  sendo salvo, as ações dele ficam desabilitadas.
+- **Aceitar** grava o cartão na hora, sempre na lista de **ativos** da matéria (no tópico escolhido
+  como destino, se houver): o Gerar com IA pelo `lote` com esse cartão, a criação manual pelo
+  `POST .../cartoes`, com o campo `origem` marcado como `ia` ou `manual` conforme o caso. O cartão
+  sai da lista e aparece o aviso "Cartão salvo", com "Desfazer", que apaga o cartão e o devolve à
+  lista, no mesmo lugar, como pendente. O "Desfazer" não pede confirmação: só desfaz a gravação
+  que o usuário acabou de fazer.
+- **Editar** abre o mesmo formulário de edição (04f); "Salvar" grava o cartão editado na hora,
+  como o aceitar.
+- **Descartar** tira o cartão da lista sem salvar e mostra o aviso "Sugestão descartada" ("Cartão
+  descartado" na criação manual), com "Desfazer", que devolve o cartão ao mesmo lugar, pendente.
+- Com 2 ou mais pendentes, o botão "Aceitar pendentes (N)" acima da lista grava todos os
+  pendentes num `lote` só, com o aviso "{N} cartões salvos" e "Desfazer", que apaga esses N e os
+  devolve pendentes. Editar e descartar continuam cartão a cartão.
+- Os avisos somem sozinhos (com leitor de tela, o aviso com "Desfazer" fica até ser fechado), e
+  um aviso novo troca o anterior: o que ele oferecia desfazer fica como está.
+- Rodapé com o resumo ("2 salvos · 1 descartado · 2 pendentes"), que continua contando os
+  salvos e os descartados.
+- Falha ao salvar: o cartão volta a pendente, com a mensagem de erro, e dá para tentar de novo.
+  No "Aceitar pendentes", todos voltam a pendentes e a mensagem aparece num aviso. Falha ao
+  desfazer: o erro aparece num aviso, com "Desfazer" para tentar de novo, e o cartão continua
+  salvo (num "Desfazer" de vários, só os que falharam).
+- Quando não sobra nenhum pendente nem gravação no ar, a tela volta sozinha para a matéria (ou o
+  tópico) assim que o aviso da última ação sai: até lá, o "Desfazer" dela continua valendo. A
+  tela de origem mostra o aviso "N cartões salvos em Estudar cartões"; se nada foi salvo, volta
+  sem aviso. Na criação manual, "Aceitar" salva e volta para a matéria, com o mesmo número de
+  toques de antes.
+- Sair com pendentes pergunta antes: "N sugestões pendentes não serão salvas." (no singular,
+  "1 sugestão pendente não será salva."; na criação manual, "1 cartão pendente não será salvo."),
+  com "Continuar revisando" e "Sair". O que já foi salvo fica salvo. Sem pendentes, sai direto.
+  Depois de salvar algum cartão, sair também termina na matéria (ou no tópico), com o aviso; sem
+  nada salvo, volta ao formulário de onde veio, como estava. Com uma gravação ou um "Desfazer" no
+  ar, voltar espera a resposta.
+- Pendentes e descartados nunca são salvos: cada cartão gravado vem de um "Aceitar", de um
+  "Salvar" na edição ou do "Aceitar pendentes" do próprio usuário.
 - Esta tela reaproveita o mesmo componente de edição de cartão usado em outras partes do app
   (evita duplicar lógica de validação entre os fluxos manual e IA).
 
