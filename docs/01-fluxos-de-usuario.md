@@ -1,8 +1,9 @@
 # Fluxos de usuário
 
-As telas seguem o protótipo interativo feito para a disciplina de PIU (Figma, quadros 01 a 07c,
-tela de celular 390×844). O código entre parênteses nas seções (ex: 04c) é o nome do quadro no
-Figma. O mesmo app Flutter roda em Android, iOS e web (ver `04-arquitetura-tecnica.md`): o layout
+As telas nasceram do protótipo interativo feito para a disciplina de PIU (Figma, quadros 01 a
+07c, tela de celular 390×844). O código entre parênteses nas seções (ex: 04c) é o nome do quadro no
+Figma. Com a disciplina encerrada, o Figma não é mais atualizado: telas novas, como as de tópico,
+são descritas só aqui e não têm quadro. O mesmo app Flutter roda em Android, iOS e web (ver `04-arquitetura-tecnica.md`): o layout
 é pensado primeiro para o celular e, em telas largas, a coluna de conteúdo fica centralizada.
 
 Princípio que atravessa todas as telas: criar e estudar com poucos toques. O estudante não pode
@@ -14,11 +15,15 @@ perder com a ferramenta o tempo que deveria estar estudando.
 Login ─ Criar conta
   └─ Minhas matérias  (avatar → Conta: chave de IA · Sair · Excluir conta)
        └─ Matéria selecionada  (menu ⋮: Editar matéria · Gerenciar cartões · Apagar matéria)
-            ├─ Estudar cartões  (ativos)
+            ├─ Estudar cartões  (ativos da matéria toda, com e sem tópico)
             ├─ Arquivo          (revisão dos arquivados, com "Desarquivar" por cartão)
+            ├─ Tópicos          (opcionais, um nível só)
+            │    └─ Tópico selecionado  (menu ⋮: Renomear tópico · Apagar tópico)
+            │         ├─ Estudar cartões  (ativos do tópico)
+            │         └─ Adicionar cartão (destino: o tópico)
             └─ Adicionar cartão
                  ├─ Criação manual ──┐
-                 └─ Gerar com IA ────┼─→ Revisão → Salvo na matéria (ativos)
+                 └─ Gerar com IA ────┼─→ Revisão → Salvo na matéria ou no tópico (ativos)
 ```
 
 ## 1. Login e Criar conta (01)
@@ -48,28 +53,56 @@ Ao abrir uma matéria, o usuário vê:
   (ex: "2 arquivados"). Abre a revisão dos cartões arquivados (ver seção 7). Sem arquivados,
   a entrada fica desabilitada com texto neutro ("nenhum arquivado").
 - Texto de apoio discreto: "Estude no seu ritmo: vire o cartão e avance. Sem notas, sem prazos."
+- **Tópicos** — lista dos tópicos da matéria (seção 3a), cada um com o total de ativos, e um link
+  discreto "+ Novo tópico" no fim. Sem tópicos, aparece só o link. Os tópicos são opcionais: quem
+  não quer dividir a matéria continua usando a tela como antes.
 - **+ Adicionar cartão** — botão principal, fixo no rodapé. Abre a escolha entre manual e IA
   (ver seção 4).
 
-Os totais refletem o estado atual: ao voltar de qualquer fluxo que cria, arquiva, desarquiva ou
-exclui cartões, a tela mostra os números atualizados.
+Os totais refletem o estado atual: ao voltar de qualquer fluxo que cria, arquiva, desarquiva,
+move ou exclui cartões, a tela mostra os números atualizados. Os totais da matéria contam todos os
+cartões dela, com e sem tópico.
 
 Ações de gestão ficam fora do corpo da tela, num menu de três pontos (⋮) no cabeçalho, longe
 das ações principais:
 - **Editar matéria** — renomear a matéria.
-- **Gerenciar cartões** — lista de todos os cartões da matéria (ativos e arquivados), de onde
-  se abre a edição de cada um (seção 6). Tela de apoio, de acesso secundário.
+- **Gerenciar cartões** — lista de todos os cartões da matéria (ativos e arquivados), com o nome
+  do tópico de cada um, de onde se abre a edição de cada um (seção 6). Tela de apoio, de acesso
+  secundário.
 - **Apagar matéria** — ação destrutiva, separada visualmente das demais no menu, sempre com
   confirmação (03b).
 
 Depois de salvar cartões ou de arquivar um cartão, a tela da matéria mostra um aviso discreto
 no topo (ex: "8 cartões salvos em Estudar cartões") e os totais já atualizados (03c, 03d, 03e).
 
+## 3a. Tópico selecionado
+
+Divide uma matéria em partes: em "Processos de Software", os tópicos RUP, XP e Scrum. É um nível
+só (não existe tópico dentro de tópico) e cada cartão fica num lugar só: direto na matéria ou em
+um dos tópicos dela.
+
+- Cabeçalho com o nome do tópico e, acima, o da matéria ("Processos de Software").
+- **Estudar cartões** — com o total de ativos do tópico. Abre a sessão de estudo (seção 5) só
+  com os cartões dele.
+- **+ Adicionar cartão** — fixo no rodapé, como na matéria. O destino já vem preenchido com o
+  tópico (seção 4).
+- Não há Arquivo no tópico: o Arquivo continua sendo da matéria (seção 7).
+- Menu ⋮ no cabeçalho:
+  - **Renomear tópico**.
+  - **Apagar tópico** — com confirmação: "Os {N} cartões de '{tópico}' voltam para a matéria
+    '{matéria}'. Nenhum cartão é apagado." Apagar o tópico nunca apaga cartões.
+- "+ Novo tópico" (na tela da matéria) pede só o nome.
+
 ## 4. Adicionar cartão (04)
 
 Ponto de entrada único, "Como você quer criar?", com dois caminhos de mesmo peso:
 **Criar manualmente** e **Gerar com IA**. Uma nota lembra: "Nos dois caminhos você revisa tudo
 antes de salvar — nenhum cartão entra na matéria sem passar pela revisão."
+
+**Destino.** Criação manual e Gerar com IA mostram onde os cartões vão ser salvos. Se a matéria
+tem tópicos, um seletor "Tópico" deixa escolher entre "Sem tópico" (direto na matéria) e os
+tópicos dela. O padrão é o lugar de onde o usuário veio: a matéria ("Sem tópico") ou o tópico.
+Sem tópicos na matéria, o seletor não aparece.
 
 ### 4a. Criação manual (04a)
 Formulário com campo de pergunta e campo de resposta. Ao confirmar, vai direto para a
@@ -95,15 +128,19 @@ tela de Revisão (seção 4c) com um único cartão pré-carregado (04b).
 - Rodapé com o resumo ("8 aceitos · 1 descartado · 1 pendente") e o botão
   "Confirmar revisão (N cartões)", onde N é o número de aceitos.
 - Só ao confirmar a revisão os cartões aceitos são persistidos, sempre na lista de **ativos**
-  da matéria, com o campo `origem` marcado como `manual` ou `ia` conforme o caso. Pendentes e
+  da matéria (no tópico escolhido como destino, se houver), com o campo `origem` marcado como `manual` ou `ia` conforme o caso. Pendentes e
   descartados não são salvos.
 - Esta tela reaproveita o mesmo componente de edição de cartão usado em outras partes do app
   (evita duplicar lógica de validação entre os fluxos manual e IA).
 
 ## 5. Estudar cartões (05a–05e)
 
-- A sessão usa **apenas os cartões ativos** da matéria (arquivados nunca aparecem aqui).
-- Cabeçalho com o nome da matéria e a posição: "cartão 1 de 6". É só posição, não placar.
+- A sessão usa **apenas os cartões ativos** (arquivados nunca aparecem aqui): da matéria toda,
+  com e sem tópico, quando aberta pela matéria; só os do tópico, quando aberta pelo tópico.
+- Cabeçalho com o nome da matéria (e do tópico, se aberta por ele: "Processos de Software ·
+  Scrum") e a posição: "cartão 1 de 6". É só posição, não placar.
+- Na sessão da matéria toda, o cartão de um tópico mostra o nome do tópico, discreto, acima da
+  pergunta.
 - Interação: tocar no cartão vira ele (pergunta ↔ resposta), com o rótulo "pergunta" ou
   "resposta" e a dica "toque para virar"; o botão "Próximo cartão" avança.
 - **Não há avaliação obrigatória por cartão.** O fluxo é passivo — ver e avançar, sem fricção.
@@ -119,6 +156,9 @@ Acessível da sessão de estudo e da revisão do Arquivo (ícone ⋮ no cartão)
 
 Tela de edição contém:
 - Campo de pergunta e campo de resposta (editáveis)
+- Seletor "Tópico" ("Sem tópico" ou um dos tópicos da matéria), só quando a matéria tem tópicos.
+  É por ele que o cartão muda de tópico; "Salvar" grava a troca junto com o texto. Não dá para
+  mover o cartão para outra matéria.
 - Botão principal "Salvar" — grava as alterações de conteúdo
 - Botão "Arquivar cartão" ou "Desarquivar cartão" (dependendo do estado atual), com o texto de
   apoio "Arquivados saem do estudo e ficam no Arquivo da matéria. Dá para desarquivar quando
@@ -134,6 +174,8 @@ Tela de edição contém:
   cartões".
 - Cabeçalho "Arquivo" com a matéria e a posição ("Redes de Computadores · cartão 1 de 2"). O
   cartão usa a borda no acento íris, para diferenciar visualmente da sessão de estudo.
+- O Arquivo é da matéria toda, com e sem tópico. O cartão de um tópico mostra o nome do tópico,
+  como na sessão de estudo, e desarquivado volta para o mesmo tópico.
 - Usa apenas os cartões com `arquivado = true` e funciona como a sessão de estudo: tocar vira
   o cartão, "Próximo cartão" avança, sem avaliação obrigatória.
 - Abaixo do cartão, logo acima de "Próximo cartão", o botão **"Desarquivar este cartão"**
@@ -165,8 +207,11 @@ Aberta pelo avatar em "Minhas matérias":
 - Arquivar nunca é automático nem sugerido pelo sistema — é sempre uma ação deliberada do
   usuário, disparada a partir da edição do cartão. Desarquivar também é sempre deliberado,
   mas pode ser feito direto na revisão do Arquivo (seção 7), cartão a cartão.
-- Ações de gestão da matéria (editar, gerenciar cartões, apagar) ficam no menu ⋮, nunca como
-  botão de destaque.
-- Ação destrutiva (apagar matéria, excluir cartão, excluir conta) sempre pede confirmação.
+- Ações de gestão da matéria (editar, gerenciar cartões, apagar) e do tópico (renomear, apagar)
+  ficam no menu ⋮, nunca como botão de destaque.
+- Ação destrutiva (apagar matéria, apagar tópico, excluir cartão, excluir conta) sempre pede
+  confirmação.
+- Um nível de tópico só, e cada cartão num lugar só. Apagar um tópico devolve os cartões para a
+  matéria, nunca os apaga.
 - "Arquivar" se refere ao **cartão**, nunca à matéria (evitar reintroduzir essa ambiguidade
   em nomes de botão ou de endpoint).

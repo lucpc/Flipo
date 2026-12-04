@@ -67,14 +67,17 @@ lacunas a preencher livremente:
 7. **Chaves de API de terceiros nunca em texto puro**, nunca retornadas por endpoint algum.
 8. **Sem gamificação.** Nada de streaks, pontos, crachás de "atrasado" ou contadores de erro —
    contraria o estudo sem pressão.
-9. **A matéria é a única organização do cartão.** Ela já funciona como tag livre criada pelo
-   usuário; sem tags adicionais nem grafo de conhecimento.
+9. **Organização em dois níveis fixos: matéria e, opcionalmente, um tópico dentro dela.** Cada
+   cartão fica em um lugar só (a matéria, ou um tópico dela). Sem tópico dentro de tópico, sem
+   tags que se cruzam, sem grafo de conhecimento. (Até 2026-12 a matéria era a única organização;
+   os tópicos entraram depois do projeto de PIU, no Épico 10.)
 
 ## Identidade visual
 
 Preservar a paleta Rosé Pine Dawn do protótipo original como tema base do app — valores em
-`docs/00-visao-geral.md`. As telas seguem o protótipo interativo de PIU no Figma (quadros citados
-em `docs/01-fluxos-de-usuario.md`).
+`docs/00-visao-geral.md`. As telas nasceram do protótipo interativo de PIU no Figma, mas o Figma
+não é mais atualizado: com a disciplina encerrada, `docs/01-fluxos-de-usuario.md` e o próprio app
+são a referência das telas.
 
 ## Ordem de implementação e definição de pronto
 
