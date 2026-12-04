@@ -22,10 +22,13 @@ public class CartaoService {
 
 	private final CartaoRepository cartaoRepository;
 	private final MateriaService materiaService;
+	private final TopicoService topicoService;
 
-	public CartaoService(CartaoRepository cartaoRepository, MateriaService materiaService) {
+	public CartaoService(
+			CartaoRepository cartaoRepository, MateriaService materiaService, TopicoService topicoService) {
 		this.cartaoRepository = cartaoRepository;
 		this.materiaService = materiaService;
+		this.topicoService = topicoService;
 	}
 
 	/**
@@ -42,23 +45,36 @@ public class CartaoService {
 	 * Lista os cartões de {@code materiaId} pertencentes a {@code usuarioId}, filtrados por
 	 * {@code arquivado} já na query (sem filtrar em memória), em ordem de criação (desempate pelo
 	 * id). Reusa {@link MateriaService#buscarPorIdEUsuario} pra validar a posse da matéria antes de
-	 * listar — {@code materiaId} do path nunca é confiável sozinho.
+	 * listar — {@code materiaId} do path nunca é confiável sozinho. Com {@code topicoId} null vêm os
+	 * cartões da matéria toda (com e sem tópico); com ele, só os do tópico, que precisa ser dessa
+	 * matéria.
 	 */
-	public List<Cartao> listarPorMateriaEUsuario(UUID materiaId, UUID usuarioId, boolean arquivado) {
+	public List<Cartao> listarPorMateriaEUsuario(UUID materiaId, UUID usuarioId, boolean arquivado, UUID topicoId) {
 		materiaService.buscarPorIdEUsuario(materiaId, usuarioId);
-		return cartaoRepository.findByMateriaIdAndMateria_Usuario_IdAndArquivadoOrderByCriadoEmAscIdAsc(
-				materiaId, usuarioId, arquivado);
+		if (topicoId == null) {
+			return cartaoRepository.findByMateriaIdAndMateria_Usuario_IdAndArquivadoOrderByCriadoEmAscIdAsc(
+					materiaId, usuarioId, arquivado);
+		}
+		topicoService.garantirQueEDaMateria(topicoId, materiaId, usuarioId);
+		return cartaoRepository.findByMateriaIdAndMateria_Usuario_IdAndTopicoIdAndArquivadoOrderByCriadoEmAscIdAsc(
+				materiaId, usuarioId, topicoId, arquivado);
 	}
 
 	/**
 	 * Cria um cartão manual em {@code materiaId}, pertencente a {@code usuarioId}. Valida a posse
 	 * da matéria via {@link MateriaService} antes de criar; {@code origem} é sempre
 	 * {@link Cartao#ORIGEM_MANUAL} — geração por IA (Épico 5) é um fluxo à parte que nunca passa
-	 * por aqui.
+	 * por aqui. {@code topicoId} null deixa o cartão direto na matéria; senão, precisa ser um tópico
+	 * dessa matéria.
 	 */
-	public Cartao criar(UUID materiaId, UUID usuarioId, String pergunta, String resposta) {
+	public Cartao criar(UUID materiaId, UUID usuarioId, String pergunta, String resposta, UUID topicoId) {
 		Materia materia = materiaService.buscarPorIdEUsuario(materiaId, usuarioId);
-		return cartaoRepository.save(new Cartao(materia, pergunta, resposta, Cartao.ORIGEM_MANUAL));
+		if (topicoId != null) {
+			topicoService.garantirQueEDaMateria(topicoId, materiaId, usuarioId);
+		}
+		Cartao cartao = new Cartao(materia, pergunta, resposta, Cartao.ORIGEM_MANUAL);
+		cartao.setTopicoId(topicoId);
+		return cartaoRepository.save(cartao);
 	}
 
 	/**
@@ -66,20 +82,28 @@ public class CartaoService {
 	 * ({@code POST .../cartoes/lote}), em {@code materiaId} de {@code usuarioId}. Tudo ou nada: uma
 	 * transação só, e se um cartão falhar no banco nenhum fica gravado. Todos entram ativos e com
 	 * {@code origem} {@link Cartao#ORIGEM_IA} (cartão manual usa {@link #criar}), na ordem
-	 * recebida.
+	 * recebida. {@code topicoId} vale para o lote todo, como em {@link #criar}.
 	 */
 	@Transactional
-	public List<Cartao> criarLote(UUID materiaId, UUID usuarioId, List<CartaoSugerido> aceitos) {
+	public List<Cartao> criarLote(UUID materiaId, UUID usuarioId, UUID topicoId, List<CartaoSugerido> aceitos) {
 		Materia materia = materiaService.buscarPorIdEUsuario(materiaId, usuarioId);
+		if (topicoId != null) {
+			topicoService.garantirQueEDaMateria(topicoId, materiaId, usuarioId);
+		}
 		List<Cartao> cartoes = aceitos.stream()
-				.map(aceito -> new Cartao(materia, aceito.pergunta(), aceito.resposta(), Cartao.ORIGEM_IA))
+				.map(aceito -> {
+					Cartao cartao = new Cartao(materia, aceito.pergunta(), aceito.resposta(), Cartao.ORIGEM_IA);
+					cartao.setTopicoId(topicoId);
+					return cartao;
+				})
 				.toList();
 		return cartaoRepository.saveAllAndFlush(cartoes);
 	}
 
 	/**
 	 * Atualiza pergunta/resposta do cartão de id {@code cartaoId} pertencente a
-	 * {@code usuarioId}. Edição de conteúdo apenas — nunca toca {@code arquivado}.
+	 * {@code usuarioId}. Edição de conteúdo apenas — nunca toca {@code arquivado} nem o tópico
+	 * (mover é {@link #moverDeTopico}).
 	 */
 	public Cartao editar(UUID cartaoId, UUID usuarioId, String pergunta, String resposta) {
 		Cartao cartao = buscarPorIdEUsuario(cartaoId, usuarioId);
@@ -103,6 +127,22 @@ public class CartaoService {
 	public Cartao desarquivar(UUID cartaoId, UUID usuarioId) {
 		Cartao cartao = buscarPorIdEUsuario(cartaoId, usuarioId);
 		cartao.setArquivado(false);
+		return cartaoRepository.save(cartao);
+	}
+
+	/**
+	 * Move o cartão de id {@code cartaoId} pertencente a {@code usuarioId} para o tópico
+	 * {@code topicoId}, que precisa ser da matéria do cartão, ou para a matéria ({@code topicoId}
+	 * null). Não muda conteúdo, {@code arquivado} nem a posição do cartão ({@code criadoEm}).
+	 * Transacional para ler a matéria do cartão (associação lazy) na mesma sessão da busca.
+	 */
+	@Transactional
+	public Cartao moverDeTopico(UUID cartaoId, UUID usuarioId, UUID topicoId) {
+		Cartao cartao = buscarPorIdEUsuario(cartaoId, usuarioId);
+		if (topicoId != null) {
+			topicoService.garantirQueEDaMateria(topicoId, cartao.getMateria().getId(), usuarioId);
+		}
+		cartao.setTopicoId(topicoId);
 		return cartaoRepository.save(cartao);
 	}
 
