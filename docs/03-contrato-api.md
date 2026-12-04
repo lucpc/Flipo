@@ -26,7 +26,7 @@ GET /api/usuarios/me
 
 DELETE /api/usuarios/me
 204
-// "Excluir conta" (tela Conta): apaga o usuário e, em cascata, matérias, cartões e chaves.
+// "Excluir conta" (tela Conta): apaga o usuário e, em cascata, matérias, tópicos, cartões e chaves.
 // Exigência das lojas de aplicativos para apps que permitem criar conta.
 ```
 
@@ -100,18 +100,19 @@ Body: { "pergunta", "resposta", "topicoId" }
 
 PATCH /api/cartoes/{id}
 Body: { "pergunta", "resposta" }
-200 → { "id", "pergunta", "resposta", "origem", "arquivado" }
+200 → { "id", "pergunta", "resposta", "origem", "arquivado", "topicoId" }
 // edição de conteúdo apenas — não altera o campo arquivado
 
 PATCH /api/cartoes/{id}/arquivar
-200 → { "id", "pergunta", "resposta", "origem", "arquivado": true }
+200 → { "id", "pergunta", "resposta", "origem", "arquivado": true, "topicoId" }
 
 PATCH /api/cartoes/{id}/desarquivar
-200 → { "id", "pergunta", "resposta", "origem", "arquivado": false }
+200 → { "id", "pergunta", "resposta", "origem", "arquivado": false, "topicoId" }
 
 PATCH /api/cartoes/{id}/topico
 Body: { "topicoId" }
-// move o cartão para um tópico da mesma matéria, ou para a matéria (topicoId null). Não muda
+// move o cartão para um tópico da mesma matéria, ou para a matéria (topicoId null; um body sem
+// a chave topicoId, como {}, conta como null e também leva para a matéria). Não muda
 // conteúdo, arquivado nem a posição do cartão. Tópico de outra matéria → 404.
 200 → { "id", "pergunta", "resposta", "origem", "arquivado", "topicoId" }
 
@@ -164,7 +165,7 @@ Body: { "topicoId", "cartoes": [{ "pergunta", "resposta" }] }
 // matéria → 404. O gerar-ia não recebe tópico: não grava nada, e o destino só importa no lote.
 // os cartões que o usuário aceitou/editou na tela de revisão: de 1 a 40 (o máximo de um
 // gerar-ia), cada um com a mesma validação do POST .../cartoes. Fora disso → 400.
-201 → [{ "id", "pergunta", "resposta", "origem": "ia", "arquivado": false }]
+201 → [{ "id", "pergunta", "resposta", "origem": "ia", "arquivado": false, "topicoId" }]
 // na mesma ordem do body
 404 → matéria inexistente ou de outro usuário
 ```

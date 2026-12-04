@@ -35,6 +35,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -249,7 +250,8 @@ class GerarIaELoteControllerTest {
 				.andExpect(jsonPath("$[2].pergunta").value("P3"))
 				.andExpect(jsonPath("$[2].resposta").value("R3"))
 				.andExpect(jsonPath("$[*].origem").value(everyItem(is("ia"))))
-				.andExpect(jsonPath("$[*].arquivado").value(everyItem(is(false))));
+				.andExpect(jsonPath("$[*].arquivado").value(everyItem(is(false))))
+				.andExpect(jsonPath("$[*].topicoId").value(everyItem(nullValue())));
 
 		assertThat(cartoesNoBanco(materiaId))
 				.extracting(l -> l.get("pergunta"), l -> l.get("resposta"), l -> l.get("origem"), l -> l.get("arquivado"))
@@ -365,6 +367,43 @@ class GerarIaELoteControllerTest {
 	}
 
 	@Test
+	void loteComTopicoGravaTodosOsCartoesNoTopico() throws Exception {
+		String token = registrarEObterToken();
+		String materiaId = criarMateria(token);
+		String topicoId = criarTopico(token, materiaId);
+
+		loteNoTopico(token, materiaId, topicoId, List.of(
+				Map.of("pergunta", "P1", "resposta", "R1"),
+				Map.of("pergunta", "P2", "resposta", "R2")))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.length()").value(2))
+				.andExpect(jsonPath("$[*].origem").value(everyItem(is("ia"))))
+				.andExpect(jsonPath("$[*].topicoId").value(everyItem(is(topicoId))));
+
+		assertThat(jdbcTemplate.queryForList(
+				"SELECT topico_id FROM cartoes WHERE materia_id = ?", UUID.class, UUID.fromString(materiaId)))
+				.containsExactly(UUID.fromString(topicoId), UUID.fromString(topicoId));
+	}
+
+	@Test
+	void loteComTopicoDeOutraMateriaOuDeOutroUsuarioOuInexistenteDevolve404ENaoGrava() throws Exception {
+		String token = registrarEObterToken();
+		String materiaId = criarMateria(token);
+		String topicoDaOutraMateria = criarTopico(token, criarMateria(token));
+		String tokenOutro = registrarEObterToken();
+		String topicoDoOutro = criarTopico(tokenOutro, criarMateria(tokenOutro));
+		Map<String, Object> antes = contarLinhas();
+
+		for (String topicoId : List.of(topicoDaOutraMateria, topicoDoOutro, UUID.randomUUID().toString())) {
+			loteNoTopico(token, materiaId, topicoId, List.of(Map.of("pergunta", "P1", "resposta", "R1")))
+					.andExpect(status().isNotFound());
+		}
+
+		assertThat(contarLinhas()).isEqualTo(antes);
+		assertThat(cartoesNoBanco(materiaId)).isEmpty();
+	}
+
+	@Test
 	void loteSemTokenDevolve401() throws Exception {
 		mockMvc.perform(post("/api/materias/" + UUID.randomUUID() + "/cartoes/lote")
 				.contentType(MediaType.APPLICATION_JSON)
@@ -388,11 +427,30 @@ class GerarIaELoteControllerTest {
 				.content(objectMapper.writeValueAsString(Map.of("cartoes", cartoes))));
 	}
 
+	private ResultActions loteNoTopico(
+			String token, String materiaId, String topicoId, List<Map<String, Object>> cartoes) throws Exception {
+		return mockMvc.perform(post("/api/materias/" + materiaId + "/cartoes/lote")
+				.header("Authorization", "Bearer " + token)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(Map.of("topicoId", topicoId, "cartoes", cartoes))));
+	}
+
+	private String criarTopico(String token, String materiaId) throws Exception {
+		MvcResult resultado = mockMvc.perform(post("/api/materias/" + materiaId + "/topicos")
+				.header("Authorization", "Bearer " + token)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(Map.of("nome", "Genética"))))
+				.andExpect(status().isCreated())
+				.andReturn();
+		return objectMapper.readTree(resultado.getResponse().getContentAsString()).get("id").asText();
+	}
+
 	/** Total de linhas de cada tabela da aplicação, lido direto do banco. */
 	private Map<String, Object> contarLinhas() {
 		return jdbcTemplate.queryForMap("SELECT "
 				+ "(SELECT count(*) FROM usuarios) AS usuarios, "
 				+ "(SELECT count(*) FROM materias) AS materias, "
+				+ "(SELECT count(*) FROM topicos) AS topicos, "
 				+ "(SELECT count(*) FROM cartoes) AS cartoes, "
 				+ "(SELECT count(*) FROM chaves_api) AS chaves_api");
 	}

@@ -160,6 +160,24 @@ class JpaModelTest {
 	}
 
 	@Test
+	void chaveCompostaDoTopicoRecusaCartaoNumTopicoDeOutraMateria() {
+		Usuario usuario = entityManager.persistAndFlush(novoUsuario(UUID.randomUUID().toString()));
+		Materia materia = entityManager.persistAndFlush(new Materia(usuario, "Processos de Software"));
+		Materia outraMateria = entityManager.persistAndFlush(new Materia(usuario, "Redes"));
+		Topico topicoDaMateria = entityManager.persistAndFlush(new Topico(materia, "Scrum"));
+		Topico topicoDaOutra = entityManager.persistAndFlush(new Topico(outraMateria, "TCP"));
+
+		Cartao noTopicoDaMateria = new Cartao(materia, "pergunta", "resposta", Cartao.ORIGEM_MANUAL);
+		noTopicoDaMateria.setTopicoId(topicoDaMateria.getId());
+		assertThat(cartaoRepository.saveAndFlush(noTopicoDaMateria).getTopicoId()).isEqualTo(topicoDaMateria.getId());
+
+		Cartao noTopicoDaOutra = new Cartao(materia, "pergunta", "resposta", Cartao.ORIGEM_MANUAL);
+		noTopicoDaOutra.setTopicoId(topicoDaOutra.getId());
+		assertThatThrownBy(() -> cartaoRepository.saveAndFlush(noTopicoDaOutra))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
 	void chaveApiEUnicaPorUsuarioEProvedorENuncaExpoeValorEmTextoPuroNoDominio() {
 		Usuario usuario = entityManager.persistAndFlush(novoUsuario(UUID.randomUUID().toString()));
 		ChaveApi chave = entityManager.persistFlushFind(

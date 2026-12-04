@@ -27,6 +27,12 @@ import java.util.UUID;
  * fechada, não reabrir sem alinhar antes. {@code arquivado} só é alterado por edição deliberada
  * do cartão (endpoints {@code PATCH /cartoes/{id}/arquivar|desarquivar}), nunca como efeito
  * colateral de geração por IA ou de sessão de estudo.
+ *
+ * <p>{@code topicoId} é o {@link Topico} da matéria em que o cartão fica, ou {@code null} quando ele
+ * fica direto na matéria. Mapeado como o id cru, e não como associação: o banco já garante com a
+ * chave composta {@code (topico_id, materia_id)} que o tópico é da mesma matéria (migration
+ * {@code V6}), e a resposta da API só precisa do id. Só muda pelo endpoint de mover
+ * ({@code PATCH /cartoes/{id}/topico}) e quando o tópico é apagado; a edição de conteúdo não o toca.
  */
 @Entity
 @Table(name = "cartoes")
@@ -42,6 +48,9 @@ public class Cartao {
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "materia_id", nullable = false)
 	private Materia materia;
+
+	@Column(name = "topico_id")
+	private UUID topicoId;
 
 	@Column(nullable = false, columnDefinition = "text")
 	private String pergunta;
@@ -82,6 +91,14 @@ public class Cartao {
 
 	public Materia getMateria() {
 		return materia;
+	}
+
+	public UUID getTopicoId() {
+		return topicoId;
+	}
+
+	public void setTopicoId(UUID topicoId) {
+		this.topicoId = topicoId;
 	}
 
 	public String getPergunta() {
