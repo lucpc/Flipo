@@ -9,6 +9,7 @@ import 'package:flipo/telas/gerar_ia.dart';
 import 'package:flipo/telas/materias.dart';
 import 'package:flipo/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -208,6 +209,56 @@ void main() {
     expect(habilitado(tester, botao('Gerar sugestões')), isTrue);
     expect(requisicoes.where((r) => r.method == 'POST'), isEmpty);
   });
+
+  // A fonte dos testes é mais larga que a do app: no celular de 390 px com o texto normal, o
+  // limite não cabe ao lado do botão aqui, mas cabe com a fonte do app. O caso que cabe usa a
+  // coluna larga e o texto um pouco menor.
+  for (final (largura, escala) in [
+    (390.0, 1.0),
+    (1280.0, 0.9),
+    (390.0, 2.0),
+    (320.0, 1.5),
+    (320.0, 2.0),
+  ]) {
+    testWidgets('com $largura px e texto ${escala}x, o limite do PDF aparece '
+        'ao lado de "Anexar PDF" se couber, senão embaixo, sem estourar a '
+        'tela', (tester) async {
+      await abrirGerarIa(tester, {});
+      tester.view.physicalSize = Size(largura, 844);
+      tester.platformDispatcher.textScaleFactorTestValue = escala;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final limite = tester.getRect(find.text('PDF de até 10 MB'));
+      final botao = tester.getRect(anexar);
+      final linha = tester.getRect(
+        find.ancestor(of: anexar, matching: find.byType(Wrap)),
+      );
+      expect(botao.right, lessThanOrEqualTo(linha.right));
+      expect(limite.right, lessThanOrEqualTo(linha.right));
+      // Recebe a largura que precisa (ou a da linha toda), sem ser espremido ao lado do botão.
+      final paragrafo = tester.renderObject<RenderParagraph>(
+        find.text('PDF de até 10 MB'),
+      );
+      final larguraDoTexto = paragrafo.getMaxIntrinsicWidth(double.infinity);
+      expect(
+        paragrafo.constraints.maxWidth,
+        greaterThanOrEqualTo(
+          larguraDoTexto < linha.width ? larguraDoTexto : linha.width,
+        ),
+      );
+      if (botao.width + 12 + larguraDoTexto <= linha.width) {
+        // Na mesma linha, à direita do botão.
+        expect(limite.center.dy, moreOrLessEquals(botao.center.dy, epsilon: 1));
+        expect(limite.left, greaterThan(botao.right));
+      } else {
+        // Inteiro na linha de baixo, alinhado ao botão, em vez de espremido ao lado dele.
+        expect(limite.top, greaterThanOrEqualTo(botao.bottom));
+        expect(limite.left, moreOrLessEquals(botao.left, epsilon: 1));
+      }
+    });
+  }
 
   testWidgets('a quantidade vai de 1 a 40', (tester) async {
     await abrirGerarIa(tester, {});
@@ -416,7 +467,7 @@ void main() {
 
     // Voltar da Revisão sem aceitar nada (confirmando que as pendentes se perdem) devolve o
     // formulário como estava.
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
     expect(
       find.text('3 sugestões pendentes não serão salvas.'),
@@ -598,7 +649,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Revisar sugestões (3)'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sair'));
     await tester.pumpAndSettle();
@@ -617,7 +668,7 @@ void main() {
     await tester.pump();
     expect(find.text(progresso), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
     esperarFormularioPreenchido(tester);
 
@@ -630,7 +681,7 @@ void main() {
     // Nem o erro de uma geração cancelada aparece.
     await tester.tap(botao('Gerar sugestões'));
     await tester.pump();
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
     respostas[1].complete(json(502, {'mensagem': 'Falhou.'}));
     await tester.pumpAndSettle();
@@ -653,9 +704,9 @@ void main() {
     await tester.tap(botao('Gerar sugestões'));
     await tester.pump();
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sair'));
     await tester.pumpAndSettle();
@@ -712,7 +763,7 @@ void main() {
       await tester.enterText(campoTexto, '  \n ');
       await tester.pump();
 
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
 
       expect(find.text(pergunta), findsNothing);
@@ -725,7 +776,7 @@ void main() {
       await tester.enterText(campoQuantidade, '25');
       await tester.pump();
 
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
 
       expect(find.text(pergunta), findsNothing);
@@ -736,7 +787,7 @@ void main() {
       await abrirGerarIa(tester, {});
       await preencher(tester);
 
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();

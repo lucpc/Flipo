@@ -135,6 +135,86 @@ void main() {
     expect(requisicoes, isEmpty);
   });
 
+  testWidgets('login não mostra erro antes de tentar; depois da tentativa, o '
+      'erro some e volta enquanto o usuário digita', (tester) async {
+    await abrirApp(tester, {});
+
+    // Escrever e apagar, antes de tocar em Entrar, não acusa nada.
+    await tester.enterText(campoEmail, 'ana');
+    await tester.pump();
+    await tester.enterText(campoEmail, '');
+    await tester.pump();
+    expect(find.text('Informe o e-mail.'), findsNothing);
+    expect(find.text('Informe a senha.'), findsNothing);
+
+    await tester.tap(botaoEntrar);
+    await tester.pump();
+    expect(find.text('Informe o e-mail.'), findsOneWidget);
+    expect(find.text('Informe a senha.'), findsOneWidget);
+
+    // O erro do campo preenchido some sem tocar de novo no botão; o do outro fica.
+    await tester.enterText(campoEmail, 'ana@exemplo.com');
+    await tester.pump();
+    expect(find.text('Informe o e-mail.'), findsNothing);
+    expect(find.text('Informe a senha.'), findsOneWidget);
+
+    await tester.enterText(campoSenha, 'segredo123');
+    await tester.pump();
+    expect(find.text('Informe a senha.'), findsNothing);
+
+    await tester.enterText(campoEmail, '');
+    await tester.pump();
+    expect(find.text('Informe o e-mail.'), findsOneWidget);
+    expect(requisicoes, isEmpty);
+  });
+
+  testWidgets('Criar conta não mostra erro antes de tentar; depois da '
+      'tentativa, o erro some e volta enquanto o usuário digita', (
+    tester,
+  ) async {
+    await abrirApp(tester, {});
+    await tester.tap(find.widgetWithText(TextButton, 'Criar conta'));
+    await tester.pumpAndSettle();
+
+    // Uma senha curta, antes de tocar em Criar conta, não acusa nada.
+    await tester.enterText(campoSenha, '123');
+    await tester.pump();
+    expect(
+      find.text('A senha precisa ter pelo menos 8 caracteres.'),
+      findsNothing,
+    );
+
+    await tester.tap(botaoCriarConta);
+    await tester.pump();
+    expect(find.text('Informe seu nome.'), findsOneWidget);
+    expect(find.text('Informe o e-mail.'), findsOneWidget);
+    expect(
+      find.text('A senha precisa ter pelo menos 8 caracteres.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(campoNome, 'Ana');
+    await tester.pump();
+    expect(find.text('Informe seu nome.'), findsNothing);
+    expect(find.text('Informe o e-mail.'), findsOneWidget);
+
+    // O erro acompanha o texto: troca de mensagem e some quando o campo fica válido.
+    await tester.enterText(campoEmail, 'ana.exemplo.com');
+    await tester.pump();
+    expect(find.text('E-mail inválido.'), findsOneWidget);
+    await tester.enterText(campoEmail, 'ana@exemplo.com');
+    await tester.pump();
+    expect(find.text('E-mail inválido.'), findsNothing);
+
+    await tester.enterText(campoSenha, 'segredo123');
+    await tester.pump();
+    expect(
+      find.text('A senha precisa ter pelo menos 8 caracteres.'),
+      findsNothing,
+    );
+    expect(requisicoes, isEmpty);
+  });
+
   testWidgets('erro inesperado mostra mensagem e libera o botão', (
     tester,
   ) async {

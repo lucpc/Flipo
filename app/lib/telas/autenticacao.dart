@@ -26,6 +26,9 @@ class _TelaLoginState extends State<TelaLogin> {
   final _senha = TextEditingController();
   bool _enviando = false;
   String? _erro;
+  // Antes da primeira tentativa que falha, os campos não mostram erro enquanto o usuário digita;
+  // depois dela, o erro some e volta conforme o texto.
+  var _validarAoDigitar = false;
 
   @override
   void dispose() {
@@ -35,7 +38,11 @@ class _TelaLoginState extends State<TelaLogin> {
   }
 
   Future<void> _entrar() async {
-    if (_enviando || !_formulario.currentState!.validate()) return;
+    if (_enviando) return;
+    if (!_formulario.currentState!.validate()) {
+      setState(() => _validarAoDigitar = true);
+      return;
+    }
     final aoEntrar = widget.aoEntrar;
     setState(() {
       _enviando = true;
@@ -83,6 +90,9 @@ class _TelaLoginState extends State<TelaLogin> {
               padding: const EdgeInsets.all(24),
               child: Form(
                 key: _formulario,
+                autovalidateMode: _validarAoDigitar
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
                 child: AutofillGroup(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -165,6 +175,9 @@ class _TelaCriarContaState extends State<TelaCriarConta> {
   final _senha = TextEditingController();
   bool _enviando = false;
   String? _erro;
+  // Antes da primeira tentativa que falha, os campos não mostram erro enquanto o usuário digita;
+  // depois dela, o erro some e volta conforme o texto.
+  var _validarAoDigitar = false;
 
   @override
   void dispose() {
@@ -175,7 +188,11 @@ class _TelaCriarContaState extends State<TelaCriarConta> {
   }
 
   Future<void> _criarConta() async {
-    if (_enviando || !_formulario.currentState!.validate()) return;
+    if (_enviando) return;
+    if (!_formulario.currentState!.validate()) {
+      setState(() => _validarAoDigitar = true);
+      return;
+    }
     final api = widget.api;
     final aoEntrar = widget.aoEntrar;
     final email = _email.text.trim();
@@ -235,6 +252,9 @@ class _TelaCriarContaState extends State<TelaCriarConta> {
             padding: const EdgeInsets.all(24),
             child: Form(
               key: _formulario,
+              autovalidateMode: _validarAoDigitar
+                  ? AutovalidateMode.onUserInteraction
+                  : AutovalidateMode.disabled,
               child: AutofillGroup(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

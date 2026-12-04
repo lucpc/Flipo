@@ -222,7 +222,13 @@ class _DialogoNomeState<T> extends State<_DialogoNome<T>> {
 
   late final _nome = TextEditingController(text: widget.nome);
   bool _enviando = false;
-  String? _erro;
+  // O erro da validação do nome e o da gravação, separados: digitar só mexe no primeiro, e o da
+  // gravação fica até a próxima tentativa (como no formulário do cartão).
+  String? _erroDoNome;
+  String? _erroAoSalvar;
+  // Antes da primeira tentativa com nome inválido, o campo não mostra erro enquanto o usuário
+  // digita; depois dela, o erro some e volta conforme o texto.
+  bool _validarAoDigitar = false;
 
   @override
   void dispose() {
@@ -230,17 +236,21 @@ class _DialogoNomeState<T> extends State<_DialogoNome<T>> {
     super.dispose();
   }
 
+  static String? _validar(String nome) => nome.isEmpty
+      ? 'Informe o nome.'
+      : nome.length > _tamanhoMaximo
+      ? 'O nome pode ter no máximo $_tamanhoMaximo caracteres.'
+      : null;
+
   Future<void> _salvar() async {
     if (_enviando) return;
     final nome = _nome.text.trim();
-    final invalido = nome.isEmpty
-        ? 'Informe o nome.'
-        : nome.length > _tamanhoMaximo
-        ? 'O nome pode ter no máximo $_tamanhoMaximo caracteres.'
-        : null;
+    final invalido = _validar(nome);
     setState(() {
-      _erro = invalido;
+      _erroDoNome = invalido;
+      _erroAoSalvar = null;
       _enviando = invalido == null;
+      if (invalido != null) _validarAoDigitar = true;
     });
     if (invalido != null) return;
 
@@ -251,7 +261,7 @@ class _DialogoNomeState<T> extends State<_DialogoNome<T>> {
       if (!mounted) return;
       setState(() {
         _enviando = false;
-        _erro = textoDoErro(e);
+        _erroAoSalvar = textoDoErro(e);
       });
     }
   }
@@ -266,13 +276,18 @@ class _DialogoNomeState<T> extends State<_DialogoNome<T>> {
         content: TextField(
           controller: _nome,
           autofocus: true,
+          // Enquanto envia, o nome não muda: é o que está sendo salvo.
+          readOnly: _enviando,
           decoration: InputDecoration(
             labelText: widget.rotuloDoCampo,
-            errorText: _erro,
+            errorText: _erroDoNome ?? _erroAoSalvar,
             errorMaxLines: 3,
           ),
           textCapitalization: TextCapitalization.sentences,
           textInputAction: TextInputAction.done,
+          onChanged: _validarAoDigitar
+              ? (texto) => setState(() => _erroDoNome = _validar(texto.trim()))
+              : null,
           onSubmitted: (_) => _salvar(),
         ),
         actions: [

@@ -459,7 +459,7 @@ void main() {
       expect(corpoDe('PATCH /api/topicos/t2'), {'nome': 'Scrum Guide'});
       expect(find.text('Scrum Guide'), findsOneWidget);
 
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
       expect(find.byType(TelaMateria), findsOneWidget);
       expect(find.text('Scrum Guide'), findsOneWidget);
@@ -502,7 +502,7 @@ void main() {
 
     Future<void> estudarEVoltar(WidgetTester tester) async {
       await tocar(tester, find.text('Estudar cartões'));
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
     }
 
@@ -567,7 +567,7 @@ void main() {
       await tocar(tester, botao('Adicionar cartão'));
       await tocar(tester, find.text('Gerar com IA'));
       expect(seletor, findsNothing);
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
 
       await tocar(tester, find.text('Criar manualmente'));
@@ -887,7 +887,7 @@ void main() {
       expect(noCartao('RUP'), findsOneWidget);
       expect(noCartao('Scrum'), findsNothing);
 
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
       Finder resumoDe(String topico) => find.descendant(
         of: find.ancestor(of: find.text(topico), matching: find.byType(Card)),
@@ -972,7 +972,7 @@ void main() {
       await tocar(tester, botao('Salvar'));
       expect(find.text('Tópico não encontrado.'), findsOneWidget);
 
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
 
       expect(find.byType(TelaEditarCartao), findsNothing);

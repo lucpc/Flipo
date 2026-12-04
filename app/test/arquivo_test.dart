@@ -583,7 +583,7 @@ void main() {
     );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
     expect(find.byType(TelaArquivo), findsNothing);
     lista.complete(json(500, {'mensagem': 'Erro interno.'}));
