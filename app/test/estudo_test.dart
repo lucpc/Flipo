@@ -472,8 +472,8 @@ void main() {
       );
       await tocar(tester, editar);
 
-      await tocar(tester, find.text('Excluir cartão'));
-      await tocar(tester, find.text('Excluir'));
+      await tocar(tester, find.text('Apagar cartão'));
+      await tocar(tester, find.text('Apagar'));
 
       expect(chamadas(), ['DELETE /api/cartoes/c1']);
       expect(find.text('cartão 1 de 1'), findsOneWidget);
@@ -521,8 +521,8 @@ void main() {
       await tocar(tester, editar);
       await tocar(tester, find.text('Arquivar cartão'));
       await tocar(tester, editar);
-      await tocar(tester, find.text('Excluir cartão'));
-      await tocar(tester, find.text('Excluir'));
+      await tocar(tester, find.text('Apagar cartão'));
+      await tocar(tester, find.text('Apagar'));
 
       expect(chamadas(), [
         'PATCH /api/cartoes/c1/arquivar',

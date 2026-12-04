@@ -43,7 +43,7 @@ Endpoints de matéria, contagem de ativos/arquivados, tela de lista (sem `MAX_MA
 
 ## Épico 3 — CRUD de cartões (manual)
 
-Endpoints de cartão, criação manual → tela de revisão, edição/arquivar/excluir.
+Endpoints de cartão, criação manual → tela de revisão, edição/arquivar/apagar.
 [Milestone](https://github.com/lucpc/Flipo/milestone/3) · issues `epic:E3`
 
 ## Épico 4 — Sessão de estudo
@@ -77,7 +77,7 @@ com editar (`PATCH /materias/{id}`), gerenciar cartões e apagar.
 O frontend passa de React para um único app Flutter publicado nas lojas e na web
 (`04-arquitetura-tecnica.md`). Esqueleto com a paleta Rosé Pine Dawn e CI, telas já feitas em
 React (login, matérias, matéria, adicionar, revisão, gerenciar cartões) refeitas no Flutter com o
-desenho do protótipo de PIU, Criar conta, tela de Conta com Excluir conta, aposentadoria do
+desenho do protótipo de PIU, Criar conta, tela de Conta com Apagar conta, aposentadoria do
 `frontend/` em React e publicação nas lojas.
 **Ordem:** vem antes do restante do E4 — as telas novas já nascem no Flutter.
 [Milestone](https://github.com/lucpc/Flipo/milestone/9) · issues `epic:E9`

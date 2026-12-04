@@ -86,7 +86,7 @@ o produto tem que ter, e a ordem de implementação segue o produto (ver `Backlo
 **Incluído:**
 - App para Android e iOS, publicado nas lojas, e versão web — um único app Flutter
 - Cadastro/login de usuário (multi-tenant — cada usuário só vê seus próprios dados)
-- Excluir a própria conta e todos os dados (exigência das lojas de aplicativos)
+- Apagar a própria conta e todos os dados (exigência das lojas de aplicativos)
 - CRUD de matérias
 - Tópicos dentro da matéria (um nível, opcionais), para separar partes de uma disciplina:
   em "Processos de Software", os tópicos RUP, XP e Scrum

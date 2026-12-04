@@ -28,7 +28,7 @@ const _esquemaDeCores = ColorScheme(
   // Íris: borda do cartão na revisão do Arquivo (docs/01-fluxos-de-usuario.md, seção 7).
   tertiary: _RosePineDawn.iris,
   onTertiary: _RosePineDawn.surface,
-  // Love, o vermelho da paleta: erro e ação destrutiva (ex: "Excluir"). O rose (acento suave na
+  // Love, o vermelho da paleta: erro e ação destrutiva (ex: "Apagar"). O rose (acento suave na
   // doc) tem contraste baixo demais (2,7:1) para sinalizar erro e entra aqui quando alguma tela
   // precisar dele.
   error: _RosePineDawn.love,

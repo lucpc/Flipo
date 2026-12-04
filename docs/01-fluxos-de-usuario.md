@@ -21,7 +21,7 @@ digita. Um erro do servidor ao salvar fica até a próxima tentativa. Os textos 
 
 ```
 Login ─ Criar conta
-  └─ Minhas matérias  (avatar → Conta: chave de IA · Sair · Excluir conta)
+  └─ Minhas matérias  (avatar → Conta: chave de IA · Sair · Apagar conta)
        └─ Matéria selecionada  (menu ⋮: Editar matéria · Gerenciar cartões · Apagar matéria)
             ├─ Estudar cartões  (ativos da matéria toda, com e sem tópico)
             ├─ Arquivo          (revisão dos arquivados, com "Desarquivar" por cartão)
@@ -68,7 +68,7 @@ Ao abrir uma matéria, o usuário vê:
   (ver seção 4).
 
 Os totais refletem o estado atual: ao voltar de qualquer fluxo que cria, arquiva, desarquiva,
-move ou exclui cartões, a tela mostra os números atualizados. Os totais da matéria contam todos os
+move ou apaga cartões, a tela mostra os números atualizados. Os totais da matéria contam todos os
 cartões dela, com e sem tópico.
 
 Ações de gestão ficam fora do corpo da tela, num menu de três pontos (⋮) no cabeçalho, longe
@@ -217,7 +217,7 @@ Tela de edição contém:
   apoio "Arquivados saem do estudo e ficam no Arquivo da matéria. Dá para desarquivar quando
   quiser." Se a pergunta ou a resposta foram alteradas e ainda não salvas, o mesmo toque salva o
   texto antes de arquivar ou desarquivar.
-- Link discreto "Excluir cartão" — remove o cartão permanentemente, sempre com confirmação. A
+- Link discreto "Apagar cartão" — remove o cartão permanentemente, sempre com confirmação. A
   confirmação sugere arquivar como alternativa: "'{pergunta}' será apagado de vez. Se você só
   quer tirá-lo do estudo, use 'Arquivar cartão'." (06b)
 
@@ -238,9 +238,9 @@ Tela de edição contém:
   ao cartão que vinha antes do desarquivado.
 - Fim da revisão: "Você passou pelos cartões arquivados — Sem nota, sem placar. Volte quando
   quiser.", com "Revisar de novo" (recomeça do primeiro cartão) e "Voltar para a matéria". Se o
-  Arquivo ficou vazio (o último cartão foi desarquivado ou excluído), "Nenhum cartão no Arquivo —
+  Arquivo ficou vazio (o último cartão foi desarquivado ou apagado), "Nenhum cartão no Arquivo —
   Os cartões desarquivados voltam para 'Estudar cartões'.", só com "Voltar para a matéria".
-- O ícone de lápis de edição (seção 6) também está disponível aqui — é por ele que se exclui um
+- O ícone de lápis de edição (seção 6) também está disponível aqui — é por ele que se apaga um
   cartão arquivado.
 - O Arquivo serve para relembrar de vez em quando o que já foi dominado e trazer de volta o que
   foi esquecido; o foco do dia a dia continua sendo "Estudar cartões".
@@ -251,7 +251,7 @@ Aberta pelo avatar em "Minhas matérias":
 - **Chave de IA (BYOK)** — configurar ou remover a própria chave de API. A tela só mostra o
   provedor configurado, nunca a chave.
 - **Sair**.
-- **Excluir conta** — apaga a conta e todos os dados do usuário (matérias, cartões, chaves),
+- **Apagar conta** — apaga a conta e todos os dados do usuário (matérias, cartões, chaves),
   com confirmação. Exigência das lojas de aplicativos para apps que permitem criar conta.
 
 ## Decisões de UX que não devem ser reabertas sem justificativa
@@ -263,7 +263,7 @@ Aberta pelo avatar em "Minhas matérias":
   mas pode ser feito direto na revisão do Arquivo (seção 7), cartão a cartão.
 - Ações de gestão da matéria (editar, gerenciar cartões, apagar) e do tópico (renomear, apagar)
   ficam no menu ⋮, nunca como botão de destaque.
-- Ação destrutiva (apagar matéria, apagar tópico, excluir cartão, excluir conta) sempre pede
+- Ação destrutiva (apagar matéria, apagar tópico, apagar cartão, apagar conta) sempre pede
   confirmação.
 - Um nível de tópico só, e cada cartão num lugar só. Apagar um tópico devolve os cartões para a
   matéria, nunca os apaga.

@@ -331,7 +331,7 @@ void main() {
       expect(find.text('Resposta 1'), findsOneWidget);
       expect(find.text('Arquivar cartão'), findsOneWidget);
       expect(find.text(apoioArquivar), findsOneWidget);
-      expect(find.text('Excluir cartão'), findsOneWidget);
+      expect(find.text('Apagar cartão'), findsOneWidget);
 
       await tester.enterText(campoPergunta, '  O que é NAT? ');
       await tester.enterText(campoResposta, 'Tradução de endereços.');
@@ -371,7 +371,7 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text('Salvar'), findsNothing);
       expect(habilitado(tester, 'Arquivar cartão'), isFalse);
-      expect(habilitado(tester, 'Excluir cartão'), isFalse);
+      expect(habilitado(tester, 'Apagar cartão'), isFalse);
       // Voltar não fecha: a lista ficaria diferente da API.
       await tester.pageBack();
       await tester.pump();
@@ -639,7 +639,7 @@ void main() {
       expect(somenteLeitura(campoPergunta), isTrue);
       expect(somenteLeitura(campoResposta), isTrue);
       expect(habilitado(tester, 'Salvar'), isFalse);
-      expect(habilitado(tester, 'Excluir cartão'), isFalse);
+      expect(habilitado(tester, 'Apagar cartão'), isFalse);
 
       resposta.complete(json(200, {...cartao(1), 'arquivado': true}));
       await tester.pumpAndSettle();
@@ -676,9 +676,9 @@ void main() {
         respostas: {'DELETE /api/cartoes/c1': (_) => http.Response('', 204)},
       );
       await tocar(tester, find.text('Pergunta 1'));
-      await tocar(tester, find.text('Excluir cartão'));
+      await tocar(tester, find.text('Apagar cartão'));
 
-      expect(find.text('Excluir cartão?'), findsOneWidget);
+      expect(find.text('Apagar cartão?'), findsOneWidget);
       expect(
         find.text(
           '"Pergunta 1" será apagado de vez. Se você só quer tirá-lo do '
@@ -691,8 +691,8 @@ void main() {
       expect(find.text('Editar cartão'), findsOneWidget);
       expect(chamadas(), isEmpty);
 
-      await tocar(tester, find.text('Excluir cartão'));
-      await tocar(tester, find.text('Excluir'));
+      await tocar(tester, find.text('Apagar cartão'));
+      await tocar(tester, find.text('Apagar'));
 
       expect(chamadas(), ['DELETE /api/cartoes/c1']);
       expect(find.text('Gerenciar cartões'), findsOneWidget);
@@ -712,7 +712,7 @@ void main() {
         arquivados: () => json(200, [cartao(3, arquivado: true)]),
       );
       await tocar(tester, find.text('Pergunta 3'));
-      await tocar(tester, find.text('Excluir cartão'));
+      await tocar(tester, find.text('Apagar cartão'));
 
       expect(find.text('"Pergunta 3" será apagado de vez.'), findsOneWidget);
     });
@@ -724,15 +724,15 @@ void main() {
       await tocar(tester, find.text('Pergunta 1'));
       // O link é texto pequeno: usa o tom de erro para texto, com contraste para ele.
       final link = tester.widget<TextButton>(
-        find.widgetWithText(TextButton, 'Excluir cartão'),
+        find.widgetWithText(TextButton, 'Apagar cartão'),
       );
       expect(
         link.style?.foregroundColor?.resolve({}),
         temaFlipo.inputDecorationTheme.errorStyle!.color,
       );
-      await tocar(tester, find.text('Excluir cartão'));
+      await tocar(tester, find.text('Apagar cartão'));
       final excluir = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Excluir'),
+        find.widgetWithText(FilledButton, 'Apagar'),
       );
       expect(
         excluir.style?.backgroundColor?.resolve({}),

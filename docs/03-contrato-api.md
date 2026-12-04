@@ -26,7 +26,7 @@ GET /api/usuarios/me
 
 DELETE /api/usuarios/me
 204
-// "Excluir conta" (tela Conta): apaga o usuário e, em cascata, matérias, tópicos, cartões e chaves.
+// "Apagar conta" (tela Conta): apaga o usuário e, em cascata, matérias, tópicos, cartões e chaves.
 // Exigência das lojas de aplicativos para apps que permitem criar conta.
 ```
 
