@@ -56,6 +56,9 @@ class FormularioCartaoState extends State<FormularioCartao> {
   final _formulario = GlobalKey<FormState>();
   late final _pergunta = TextEditingController(text: widget.pergunta);
   late final _resposta = TextEditingController(text: widget.resposta);
+  // Antes da primeira tentativa que falha, os campos não mostram erro enquanto o usuário digita;
+  // depois dela, o erro some e volta conforme o texto.
+  var _validarAoDigitar = false;
 
   @override
   void dispose() {
@@ -67,7 +70,10 @@ class FormularioCartaoState extends State<FormularioCartao> {
   /// Valida os campos e devolve os textos sem espaços nas pontas; se falta algum, mostra o erro
   /// no campo e devolve null.
   ({String pergunta, String resposta})? validar() {
-    if (!_formulario.currentState!.validate()) return null;
+    if (!_formulario.currentState!.validate()) {
+      setState(() => _validarAoDigitar = true);
+      return null;
+    }
     return (pergunta: _pergunta.text.trim(), resposta: _resposta.text.trim());
   }
 
@@ -88,6 +94,9 @@ class FormularioCartaoState extends State<FormularioCartao> {
     final ajuda = widget.ajuda;
     return Form(
       key: _formulario,
+      autovalidateMode: _validarAoDigitar
+          ? AutovalidateMode.onUserInteraction
+          : AutovalidateMode.disabled,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

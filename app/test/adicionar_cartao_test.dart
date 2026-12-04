@@ -199,13 +199,53 @@ void main() {
 
       // Voltar pergunta antes (o cartão pendente não será salvo), e o formulário continua
       // preenchido.
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
       expect(find.text('1 cartão pendente não será salvo.'), findsOneWidget);
       await tester.tap(find.text('Sair'));
       await tester.pumpAndSettle();
       expect(find.text('Novo cartão'), findsOneWidget);
       expect(find.text('  O que é TCP? '), findsOneWidget);
+      expect(corposDosPosts(), isEmpty);
+    });
+
+    testWidgets('o formulário não mostra erro antes de tentar; depois da '
+        'tentativa, o erro some e volta enquanto o usuário digita', (
+      tester,
+    ) async {
+      await abrirAdicionar(tester, {'GET /api/materias': listagem()});
+      await tester.tap(find.text('Criar manualmente'));
+      await tester.pumpAndSettle();
+
+      // Escrever e apagar, antes de tocar no botão, não acusa nada.
+      await tester.enterText(campoPergunta, 'O que');
+      await tester.pump();
+      await tester.enterText(campoPergunta, '');
+      await tester.pump();
+      expect(find.text('Informe a pergunta.'), findsNothing);
+      expect(find.text('Informe a resposta.'), findsNothing);
+
+      await tester.tap(botao('Ir para revisão'));
+      await tester.pump();
+      expect(find.text('Informe a pergunta.'), findsOneWidget);
+      expect(find.text('Informe a resposta.'), findsOneWidget);
+
+      // O erro do campo preenchido some sem tocar de novo no botão; o do outro fica.
+      await tester.enterText(campoPergunta, 'O que é TCP?');
+      await tester.pump();
+      expect(find.text('Informe a pergunta.'), findsNothing);
+      expect(find.text('Informe a resposta.'), findsOneWidget);
+
+      await tester.enterText(campoResposta, 'Um protocolo confiável.');
+      await tester.pump();
+      expect(find.text('Informe a resposta.'), findsNothing);
+
+      // E volta se o campo ficar vazio (ou só com espaços).
+      await tester.enterText(campoPergunta, '   ');
+      await tester.pump();
+      expect(find.text('Informe a pergunta.'), findsOneWidget);
+
+      expect(find.text('Novo cartão'), findsOneWidget);
       expect(corposDosPosts(), isEmpty);
     });
 
@@ -299,7 +339,7 @@ void main() {
       // Sem pendentes, nada se perde ao sair: volta ao formulário, ainda preenchido.
       await tester.tap(acao('O que é TCP?', 'Descartar'));
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('Novo cartão'), findsOneWidget);
