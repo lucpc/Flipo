@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flipo/api/api_client.dart';
+import 'package:flipo/widgets/mensagem_de_erro.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -714,5 +716,289 @@ void main() {
     );
     expect(await armazenamento.read(key: 'flipo_token'), 'jwt-123');
     expect(sessoesExpiradas, 0);
+  });
+
+  // Prazos de docs/04-arquitetura-tecnica.md, "Tempo limite das requisições no app". Os testes
+  // usam `testWidgets` pelo relógio falso: `tester.pump(duração)` avança o tempo sem esperar.
+  group('tempo limite', () {
+    const umMs = Duration(milliseconds: 1);
+    const padrao = Duration(seconds: 90);
+    const geracao = Duration(seconds: 150);
+    const pdf = Duration(seconds: 150);
+
+    /// Um client cujo servidor nunca responde (a conexão caiu sem fechar o socket).
+    ApiClient semResposta() => ApiClient(
+      baseUrl: 'http://api.teste',
+      aoExpirarSessao: () => sessoesExpiradas++,
+      httpClient: MockClient((requisicao) {
+        requisicoes.add(requisicao);
+        return Completer<http.Response>().future;
+      }),
+    );
+
+    /// Cada método do client, com o prazo dele e se repeti-lo pode duplicar algo. A classificação
+    /// vem do que a chamada faz, não do método HTTP: login, gerar-ia e extrair-texto são POSTs que
+    /// não gravam; criar a conta e salvar a chave gravam, mas repetidos não têm efeito novo.
+    final chamadas =
+        <String, (Future<Object?> Function(ApiClient), Duration, bool)>{
+          'login': ((api) => api.login('a@b.c', 'senha'), padrao, false),
+          'registrar': (
+            (api) => api.registrar('Ana', 'a@b.c', 'senha'),
+            padrao,
+            false,
+          ),
+          'buscarUsuarioAtual': (
+            (api) => api.buscarUsuarioAtual(),
+            padrao,
+            false,
+          ),
+          'apagarConta': ((api) => api.apagarConta('senha'), padrao, true),
+          'listarChaves': ((api) => api.listarChaves(), padrao, false),
+          'salvarChave': ((api) => api.salvarChave('sk-ant-x'), padrao, false),
+          'removerChave': ((api) => api.removerChave('k1'), padrao, true),
+          'listarMaterias': ((api) => api.listarMaterias(), padrao, false),
+          'criarMateria': ((api) => api.criarMateria('Redes'), padrao, true),
+          'renomearMateria': (
+            (api) => api.renomearMateria('m1', 'Redes'),
+            padrao,
+            true,
+          ),
+          'apagarMateria': ((api) => api.apagarMateria('m1'), padrao, true),
+          'listarTopicos': ((api) => api.listarTopicos('m1'), padrao, false),
+          'criarTopico': ((api) => api.criarTopico('m1', 'TCP'), padrao, true),
+          'renomearTopico': (
+            (api) => api.renomearTopico('t1', 'TCP'),
+            padrao,
+            true,
+          ),
+          'apagarTopico': ((api) => api.apagarTopico('t1'), padrao, true),
+          'criarCartao': (
+            (api) => api.criarCartao('m1', 'P', 'R'),
+            padrao,
+            true,
+          ),
+          'gerarIa': (
+            (api) => api.gerarIa('m1', 'Texto.', 10, NivelDeCartao.definicao),
+            geracao,
+            false,
+          ),
+          'criarCartoesEmLote': (
+            (api) =>
+                api.criarCartoesEmLote('m1', [(pergunta: 'P', resposta: 'R')]),
+            padrao,
+            true,
+          ),
+          'extrairTextoDePdf': (
+            (api) => api.extrairTextoDePdf([1, 2, 3], 'a.pdf'),
+            pdf,
+            false,
+          ),
+          'listarCartoes': ((api) => api.listarCartoes('m1'), padrao, false),
+          'editarCartao': (
+            (api) => api.editarCartao('c1', 'P', 'R'),
+            padrao,
+            true,
+          ),
+          'moverCartao': ((api) => api.moverCartao('c1', null), padrao, true),
+          'arquivarCartao': ((api) => api.arquivarCartao('c1'), padrao, true),
+          'desarquivarCartao': (
+            (api) => api.desarquivarCartao('c1'),
+            padrao,
+            true,
+          ),
+          'excluirCartao': ((api) => api.excluirCartao('c1'), padrao, true),
+        };
+
+    for (final MapEntry(key: nome, value: (chamada, prazo, podeDuplicar))
+        in chamadas.entries) {
+      testWidgets(
+        '$nome: sem resposta, falha ao fim de ${prazo.inSeconds} s, '
+        '${podeDuplicar ? 'pedindo para conferir' : 'pedindo para tentar de novo'}',
+        (tester) async {
+          Object? erro;
+          chamada(semResposta()).then<void>(
+            (_) {},
+            onError: (Object e) {
+              erro = e;
+            },
+          );
+
+          await tester.pump(prazo - umMs);
+          expect(requisicoes, hasLength(1));
+          expect(erro, isNull);
+
+          await tester.pump(umMs);
+          expect(
+            erro,
+            isA<TempoEsgotadoException>().having(
+              (e) => e.podeDuplicar,
+              'podeDuplicar',
+              podeDuplicar,
+            ),
+          );
+        },
+      );
+    }
+
+    for (final (nome, prazo, chamada) in [
+      ('padrão', padrao, (ApiClient api) => api.listarCartoes('m1')),
+      (
+        'gerar-ia',
+        geracao,
+        (ApiClient api) =>
+            api.gerarIa('m1', 'Texto.', 10, NivelDeCartao.definicao),
+      ),
+      (
+        'extrair-texto',
+        pdf,
+        (ApiClient api) => api.extrairTextoDePdf([1, 2, 3], 'a.pdf'),
+      ),
+    ]) {
+      testWidgets('$nome: a resposta logo antes do prazo vale', (tester) async {
+        final resposta = Completer<http.Response>();
+        final api = ApiClient(
+          baseUrl: 'http://api.teste',
+          httpClient: MockClient((_) => resposta.future),
+        );
+        Object? resultado;
+        Object? erro;
+        chamada(api).then<void>(
+          (r) {
+            resultado = r;
+          },
+          onError: (Object e) {
+            erro = e;
+          },
+        );
+
+        await tester.pump(prazo - umMs);
+        resposta.complete(
+          http.Response(
+            nome == 'extrair-texto'
+                ? '{"texto":"T","paginas":1,"truncado":false}'
+                : '[]',
+            200,
+          ),
+        );
+        await tester.pump();
+
+        expect(erro, isNull);
+        expect(resultado, isNotNull);
+      });
+    }
+
+    testWidgets('o prazo vale até o fim do corpo, não só até os cabeçalhos', (
+      tester,
+    ) async {
+      final corpo = StreamController<List<int>>();
+      addTearDown(corpo.close);
+      final api = ApiClient(
+        baseUrl: 'http://api.teste',
+        httpClient: MockClient.streaming((_, _) async {
+          corpo.add(utf8.encode('[{"id":'));
+          return http.StreamedResponse(corpo.stream, 200);
+        }),
+      );
+      Object? erro;
+      api.listarMaterias().then<void>(
+        (_) {},
+        onError: (Object e) {
+          erro = e;
+        },
+      );
+
+      await tester.pump(padrao - umMs);
+      expect(erro, isNull);
+      await tester.pump(umMs);
+      expect(erro, isA<TempoEsgotadoException>());
+    });
+
+    testWidgets('no prazo, aborta a requisição; o erro do aborto que chega '
+        'depois é descartado', (tester) async {
+      final enviadas = <http.BaseRequest>[];
+      final abortadas = <http.BaseRequest>[];
+      // Como o IOClient e o BrowserClient: quando o gatilho completa, a requisição falha com
+      // RequestAbortedException.
+      final api = ApiClient(
+        baseUrl: 'http://api.teste',
+        httpClient: MockClient.streaming((requisicao, _) {
+          enviadas.add(requisicao);
+          final falha = Completer<http.StreamedResponse>();
+          (requisicao as http.Abortable).abortTrigger!.then((_) {
+            abortadas.add(requisicao);
+            falha.completeError(http.RequestAbortedException(requisicao.url));
+          });
+          return falha.future;
+        }),
+      );
+      Object? erroDaLeitura;
+      Object? erroDoPdf;
+      api.listarMaterias().then<void>(
+        (_) {},
+        onError: (Object e) {
+          erroDaLeitura = e;
+        },
+      );
+      api
+          .extrairTextoDePdf([1, 2, 3], 'a.pdf')
+          .then<void>(
+            (_) {},
+            onError: (Object e) {
+              erroDoPdf = e;
+            },
+          );
+
+      await tester.pump(padrao - umMs);
+      expect(enviadas, hasLength(2));
+      expect(abortadas, isEmpty);
+
+      await tester.pump(umMs);
+      expect(abortadas, [enviadas[0]]);
+      expect(erroDaLeitura, isA<TempoEsgotadoException>());
+
+      await tester.pump(pdf - padrao);
+      expect(abortadas, enviadas);
+      expect(erroDoPdf, isA<TempoEsgotadoException>());
+    });
+
+    testWidgets('um 401 que chega depois do prazo não expira a sessão', (
+      tester,
+    ) async {
+      final resposta = Completer<http.Response>();
+      final api = ApiClient(
+        baseUrl: 'http://api.teste',
+        aoExpirarSessao: () => sessoesExpiradas++,
+        httpClient: MockClient((_) => resposta.future),
+      );
+      await api.salvarToken('jwt-123');
+      Object? erro;
+      api.listarMaterias().then<void>(
+        (_) {},
+        onError: (Object e) {
+          erro = e;
+        },
+      );
+
+      await tester.pump(padrao);
+      expect(erro, isA<TempoEsgotadoException>());
+
+      resposta.complete(http.Response('', 401));
+      await tester.pump();
+      expect(await armazenamento.read(key: 'flipo_token'), 'jwt-123');
+      expect(sessoesExpiradas, 0);
+      expect(erro, isA<TempoEsgotadoException>());
+    });
+
+    test('a mensagem depende de repetir a chamada poder duplicar algo', () {
+      expect(
+        textoDoErro(TempoEsgotadoException(podeDuplicar: false)),
+        'O servidor demorou para responder. Tente de novo.',
+      );
+      expect(
+        textoDoErro(TempoEsgotadoException(podeDuplicar: true)),
+        'O servidor demorou para responder. Confira se a alteração foi salva '
+        'antes de tentar de novo.',
+      );
+    });
   });
 }
