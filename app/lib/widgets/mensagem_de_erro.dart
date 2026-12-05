@@ -6,6 +6,14 @@ import '../api/api_client.dart';
 /// Mensagem para mostrar ao usuário quando uma chamada à API falha.
 String textoDoErro(Object erro) => switch (erro) {
   ApiException(:final mensagem) => mensagem,
+  // Numa escrita que, repetida, duplicaria algo, o servidor pode ter gravado mesmo sem a resposta
+  // chegar: repetir sem conferir criaria duplicatas (docs/04-arquitetura-tecnica.md, "Tempo
+  // limite das requisições no app").
+  TempoEsgotadoException(podeDuplicar: false) =>
+    'O servidor demorou para responder. Tente de novo.',
+  TempoEsgotadoException(podeDuplicar: true) =>
+    'O servidor demorou para responder. Confira se a alteração foi salva '
+        'antes de tentar de novo.',
   http.ClientException() => 'Não foi possível conectar ao servidor.',
   // Ex.: falha de TLS, resposta que não é JSON, erro do armazenamento seguro. Sem isto, a tela
   // ficaria carregando para sempre.
