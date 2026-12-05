@@ -1,12 +1,19 @@
 package com.flipo.backend.controller;
 
+import com.flipo.backend.dto.ApagarContaRequest;
 import com.flipo.backend.dto.RegistroResponse;
 import com.flipo.backend.model.Usuario;
 import com.flipo.backend.service.UsuarioService;
 
+import jakarta.validation.Valid;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -29,5 +36,12 @@ public class UsuarioController {
 	public RegistroResponse buscarMe(@AuthenticationPrincipal UUID usuarioId) {
 		Usuario usuario = usuarioService.buscarPorId(usuarioId);
 		return new RegistroResponse(usuario.getId(), usuario.getNome(), usuario.getEmail());
+	}
+
+	@DeleteMapping("/me")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void apagarMe(
+			@AuthenticationPrincipal UUID usuarioId, @Valid @RequestBody ApagarContaRequest request) {
+		usuarioService.apagar(usuarioId, request.senha());
 	}
 }

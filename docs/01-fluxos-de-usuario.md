@@ -255,11 +255,18 @@ Tela de edição contém:
 ## 8. Conta
 
 Aberta pelo avatar em "Minhas matérias":
+- No topo, só para leitura: o avatar (inicial do nome), o nome e o e-mail da conta, para saber em
+  qual conta se está antes de sair ou apagar.
 - **Chave de IA (BYOK)** — configurar ou remover a própria chave de API. A tela só mostra o
-  provedor configurado, nunca a chave.
+  provedor configurado, nunca a chave. (Épico 6, ainda não implementado.)
 - **Sair**.
-- **Apagar conta** — apaga a conta e todos os dados do usuário (matérias, cartões, chaves),
-  com confirmação. Exigência das lojas de aplicativos para apps que permitem criar conta.
+- **Apagar conta** — link discreto, na cor de erro e separado das demais ações. Apaga a conta e
+  todos os dados do usuário (matérias, tópicos, cartões, chaves). Exigência das lojas de
+  aplicativos para apps que permitem criar conta. A confirmação diz o que vai ser apagado
+  ("Isto apaga para sempre sua conta, {N} matérias e {M} cartões. Não dá para desfazer.") e pede
+  a senha atual; "Apagar conta" só ativa com a senha preenchida. Senha errada mostra "Senha
+  incorreta." no campo, sem fechar o diálogo nem deslogar. Depois de apagar, o app volta para o
+  login com o aviso "Conta apagada."
 
 ## Decisões de UX que não devem ser reabertas sem justificativa
 

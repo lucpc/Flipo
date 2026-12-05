@@ -115,14 +115,15 @@ typedef PerguntaEResposta = ({String pergunta, String resposta});
 /// só o começo.
 typedef TextoDoPdf = ({String texto, int paginas, bool truncado});
 
-/// Por ora só o nome, para a saudação e o avatar de Minhas matérias.
+/// O dono da conta: a saudação e o avatar de Minhas matérias, e o topo da tela Conta.
 class Usuario {
-  Usuario({required this.nome});
+  Usuario({required this.nome, required this.email});
 
   factory Usuario.fromJson(Map<String, dynamic> json) =>
-      Usuario(nome: json['nome'] as String);
+      Usuario(nome: json['nome'] as String, email: json['email'] as String);
 
   final String nome;
+  final String email;
 }
 
 /// Client da API REST (docs/03-contrato-api.md). Guarda o JWT no armazenamento seguro do sistema
@@ -178,6 +179,13 @@ class ApiClient {
   Future<Usuario> buscarUsuarioAtual() async => Usuario.fromJson(
     await _requisitar('GET', '/api/usuarios/me') as Map<String, dynamic>,
   );
+
+  /// Apaga a conta e todos os dados dela. A [senha] atual confirma o pedido: errada, vem um 403
+  /// ("Senha incorreta."), que não expira a sessão. Não apaga o token salvo: isso fica com quem
+  /// chamou, como no "Sair".
+  Future<void> apagarConta(String senha) async {
+    await _requisitar('DELETE', '/api/usuarios/me', corpo: {'senha': senha});
+  }
 
   Future<List<Materia>> listarMaterias() async {
     final corpo = await _requisitar('GET', '/api/materias') as List<dynamic>;

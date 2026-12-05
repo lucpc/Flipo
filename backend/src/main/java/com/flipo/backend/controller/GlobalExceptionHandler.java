@@ -9,6 +9,7 @@ import com.flipo.backend.service.GeracaoIndisponivelException;
 import com.flipo.backend.service.PdfInvalidoException;
 import com.flipo.backend.service.PdfSemTextoException;
 import com.flipo.backend.service.RecursoNaoEncontradoException;
+import com.flipo.backend.service.SenhaIncorretaException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +37,12 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(CredenciaisInvalidasException.class)
 	public ResponseEntity<ErrorResponse> handleCredenciaisInvalidas(CredenciaisInvalidasException e) {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ErrorResponse(e.getMessage()));
+	}
+
+	/** 403, não 401: no app, um 401 encerra a sessão, e errar a senha ao apagar a conta não deve. */
+	@ExceptionHandler(SenhaIncorretaException.class)
+	public ResponseEntity<ErrorResponse> handleSenhaIncorreta(SenhaIncorretaException e) {
+		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse(e.getMessage()));
 	}
 
 	@ExceptionHandler(RecursoNaoEncontradoException.class)
