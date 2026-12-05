@@ -58,7 +58,7 @@ class GerarIaSemGeradorTest {
 				.content("{\"texto\": \"Texto qualquer.\"}"))
 				.andExpect(status().isServiceUnavailable())
 				.andExpect(jsonPath("$.mensagem")
-						.value("A geração de cartões por IA não está configurada neste servidor."));
+						.value("Para gerar cartões com IA, configure a sua chave da Anthropic na Conta."));
 	}
 
 	@Test

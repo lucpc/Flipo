@@ -429,6 +429,127 @@ void main() {
     });
   });
 
+  group('chaves de IA', () {
+    const chave = 'sk-ant-api03-segredo';
+
+    test('lista as chaves com o token, só com id e provedor', () async {
+      final api = clientRespondendo(
+        200,
+        '[{"id":"k1","provedor":"anthropic"}]',
+      );
+      await api.salvarToken('jwt-123');
+
+      final chaves = await api.listarChaves();
+
+      final requisicao = requisicoes.single;
+      expect(requisicao.method, 'GET');
+      expect(
+        requisicao.url.toString(),
+        'http://api.teste/api/usuarios/me/chaves',
+      );
+      expect(requisicao.headers['Authorization'], 'Bearer jwt-123');
+      expect(chaves.single.id, 'k1');
+      expect(chaves.single.provedor, 'anthropic');
+    });
+
+    test('salvar manda POST com o provedor anthropic e a chave, e lê o que '
+        'foi guardado', () async {
+      final api = clientRespondendo(201, '{"id":"k1","provedor":"anthropic"}');
+      await api.salvarToken('jwt-123');
+
+      final salva = await api.salvarChave(chave);
+
+      final requisicao = requisicoes.single;
+      expect(requisicao.method, 'POST');
+      expect(
+        requisicao.url.toString(),
+        'http://api.teste/api/usuarios/me/chaves',
+      );
+      expect(requisicao.headers['Authorization'], 'Bearer jwt-123');
+      expect(
+        requisicao.headers['Content-Type'],
+        startsWith('application/json'),
+      );
+      expect(jsonDecode(requisicao.body), {
+        'provedor': 'anthropic',
+        'chave': chave,
+      });
+      expect(salva.id, 'k1');
+      expect(salva.provedor, 'anthropic');
+    });
+
+    test('remover manda DELETE com o id codificado no caminho', () async {
+      final api = clientRespondendo(204, '');
+
+      await api.removerChave('k 1/x');
+
+      final requisicao = requisicoes.single;
+      expect(requisicao.method, 'DELETE');
+      expect(
+        requisicao.url.toString(),
+        'http://api.teste/api/usuarios/me/chaves/k%201%2Fx',
+      );
+      expect(requisicao.body, isEmpty);
+    });
+
+    for (final (status, corpo, mensagem) in [
+      (
+        400,
+        '{"mensagem":"A chave passa do limite de 500 caracteres."}',
+        'A chave passa do limite de 500 caracteres.',
+      ),
+      (
+        422,
+        '{"mensagem":"A Anthropic recusou esta chave."}',
+        'A Anthropic recusou esta chave.',
+      ),
+      (
+        502,
+        '{"mensagem":"Não foi possível falar com a Anthropic para testar a '
+            'chave. Tente novamente."}',
+        'Não foi possível falar com a Anthropic para testar a chave. Tente '
+            'novamente.',
+      ),
+      (
+        503,
+        '{"mensagem":"Este servidor não está configurado para guardar chaves '
+            'de IA."}',
+        'Este servidor não está configurado para guardar chaves de IA.',
+      ),
+      (500, '<html>erro</html>', 'Falha na requisição (status 500).'),
+    ]) {
+      test('$status ao salvar lança o erro com o status e a mensagem, sem a '
+          'chave, e não expira a sessão', () async {
+        final api = clientRespondendo(status, corpo);
+        await api.salvarToken('jwt-123');
+
+        final erro = await api
+            .salvarChave(chave)
+            .then<Object?>((_) => null, onError: (Object e) => e);
+
+        expect(
+          erro,
+          isA<ApiException>()
+              .having((e) => e.status, 'status', status)
+              .having((e) => e.mensagem, 'mensagem', mensagem),
+        );
+        expect(erro.toString(), isNot(contains(chave)));
+        expect((erro! as ApiException).mensagem, isNot(contains(chave)));
+        expect(await armazenamento.read(key: 'flipo_token'), 'jwt-123');
+        expect(sessoesExpiradas, 0);
+      });
+    }
+
+    test('404 ao remover lança o erro com o status', () async {
+      final api = clientRespondendo(404, '');
+
+      await expectLater(
+        api.removerChave('k1'),
+        throwsA(isA<ApiException>().having((e) => e.status, 'status', 404)),
+      );
+    });
+  });
+
   test('barra no fim da baseUrl não duplica a barra do caminho', () async {
     final api = ApiClient(
       baseUrl: 'http://api.teste/',

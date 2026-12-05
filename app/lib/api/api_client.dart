@@ -126,6 +126,20 @@ class Usuario {
   final String email;
 }
 
+/// Uma chave de IA do usuário (BYOK), como a API a lista: o id e o provedor. A chave em si nunca
+/// volta da API.
+class ChaveDeIa {
+  ChaveDeIa({required this.id, required this.provedor});
+
+  factory ChaveDeIa.fromJson(Map<String, dynamic> json) =>
+      ChaveDeIa(id: json['id'] as String, provedor: json['provedor'] as String);
+
+  final String id;
+
+  /// Por ora, só `anthropic`.
+  final String provedor;
+}
+
 /// Client da API REST (docs/03-contrato-api.md). Guarda o JWT no armazenamento seguro do sistema
 /// e o envia como `Authorization: Bearer`. Um 401 numa requisição autenticada apaga o token e
 /// chama [aoExpirarSessao], para o app voltar ao login.
@@ -185,6 +199,35 @@ class ApiClient {
   /// chamou, como no "Sair".
   Future<void> apagarConta(String senha) async {
     await _requisitar('DELETE', '/api/usuarios/me', corpo: {'senha': senha});
+  }
+
+  /// As chaves de IA do usuário: só o id e o provedor de cada uma.
+  Future<List<ChaveDeIa>> listarChaves() async {
+    final corpo =
+        await _requisitar('GET', '/api/usuarios/me/chaves') as List<dynamic>;
+    return corpo
+        .map((json) => ChaveDeIa.fromJson(json as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Guarda a [chave] da Anthropic do usuário, no lugar da que houver. O servidor a testa na
+  /// Anthropic antes de gravar, o que pode levar alguns segundos; recusada, vem um 422 e nada é
+  /// gravado. A chave só vai no corpo da requisição: o client não a guarda, e nenhum erro a cita.
+  Future<ChaveDeIa> salvarChave(String chave) async => ChaveDeIa.fromJson(
+    await _requisitar(
+          'POST',
+          '/api/usuarios/me/chaves',
+          corpo: {'provedor': 'anthropic', 'chave': chave},
+        )
+        as Map<String, dynamic>,
+  );
+
+  /// Remove a chave de IA [id]: a geração volta a usar a chave do servidor, se ele tiver uma.
+  Future<void> removerChave(String id) async {
+    await _requisitar(
+      'DELETE',
+      '/api/usuarios/me/chaves/${Uri.encodeComponent(id)}',
+    );
   }
 
   Future<List<Materia>> listarMaterias() async {

@@ -157,8 +157,9 @@ class ApagarContaControllerTest {
 
 	/**
 	 * Registra um usuário e enche todas as tabelas dele: duas matérias, um tópico, cartões no
-	 * tópico e direto na matéria (um arquivado) e uma chave de API. A chave entra direto no banco:
-	 * o endpoint de chaves ainda não existe (Épico 6), e o valor aqui não precisa ser uma chave real.
+	 * tópico e direto na matéria (um arquivado) e uma chave de API. A chave entra direto no banco,
+	 * sem passar pelo teste no provedor do endpoint de chaves: o valor aqui não precisa ser uma chave
+	 * real.
 	 */
 	private Conta contaComDados() throws Exception {
 		String email = "apagar-conta-" + UUID.randomUUID() + "@flipo.test";

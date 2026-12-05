@@ -28,6 +28,10 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      # Criptografa as chaves de IA dos usuários (BYOK). O Render gera 256 bits em Base64, o
+      # tamanho que o backend exige. Nunca regenerar: as chaves já gravadas ficariam ilegíveis.
+      - key: FLIPO_CHAVES_SEGREDO
+        generateValue: true
       # Origem exata do app web no GitHub Pages, nunca um curinga.
       - key: CORS_ALLOWED_ORIGIN_PATTERNS
         value: https://lucpc.github.io

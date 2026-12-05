@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flipo/api/api_client.dart';
 import 'package:flipo/main.dart';
 import 'package:flipo/telas/autenticacao.dart';
+import 'package:flipo/telas/conta.dart';
 import 'package:flipo/telas/gerar_ia.dart';
 import 'package:flipo/telas/materias.dart';
 import 'package:flipo/theme.dart';
@@ -142,6 +143,7 @@ void main() {
           json(200, {'id': 'u1', 'nome': 'Ana', 'email': 'ana@exemplo.com'}),
       'GET /api/materias': listagem(),
       'GET /api/materias/m1/topicos': (_) => json(200, []),
+      'GET /api/usuarios/me/chaves': (_) => json(200, []),
       ...respostas,
     };
     await tester.pumpWidget(
@@ -603,11 +605,6 @@ void main() {
   for (final (status, mensagem) in [
     (502, 'A IA não conseguiu gerar os cartões desta vez. Tente de novo.'),
     (504, 'A IA não conseguiu gerar os cartões desta vez. Tente de novo.'),
-    (
-      503,
-      'A geração por IA não está disponível no momento. Tente mais tarde ou '
-          'crie o cartão manualmente.',
-    ),
     (404, 'Matéria não encontrada. Ela pode ter sido apagada.'),
   ]) {
     testWidgets('$status volta ao formulário preenchido, com a mensagem', (
@@ -626,9 +623,122 @@ void main() {
       expect(find.text(mensagem), findsOneWidget);
       expect(find.text('Mensagem do servidor.'), findsNothing);
       expect(find.text(progresso), findsNothing);
+      expect(find.text('Abrir Conta'), findsNothing);
       expect(corposDe(lote), isEmpty);
     });
   }
+
+  group('sem chave de IA, ou com a chave recusada', () {
+    const semChave =
+        'Para gerar cartões com IA, configure a sua chave da Anthropic na '
+        'Conta.';
+    const recusada =
+        'A Anthropic recusou a sua chave. Confira a chave na Conta.';
+    final abrirConta = find.widgetWithText(OutlinedButton, 'Abrir Conta');
+
+    for (final (status, mensagem) in [(503, semChave), (422, recusada)]) {
+      testWidgets('$status mostra a mensagem do servidor e "Abrir Conta", que '
+          'abre a Conta; ao voltar, o formulário está igual e gerar de novo '
+          'funciona', (tester) async {
+        var tentativas = 0;
+        await abrirGerarIa(tester, {
+          gerarIa: (requisicao) => tentativas++ == 0
+              ? json(status, {'mensagem': mensagem})
+              : sugestoes(requisicao),
+        });
+        await preencher(tester);
+
+        await tester.tap(botao('Gerar sugestões'));
+        await tester.pumpAndSettle();
+        esperarFormularioPreenchido(tester);
+        expect(find.text(mensagem), findsOneWidget);
+        expect(abrirConta, findsOneWidget);
+
+        await tester.ensureVisible(abrirConta);
+        await tester.tap(abrirConta);
+        await tester.pumpAndSettle();
+        expect(find.byType(TelaConta), findsOneWidget);
+        expect(find.text('Usar minha chave'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Voltar'));
+        await tester.pumpAndSettle();
+        expect(find.byType(TelaConta), findsNothing);
+        esperarFormularioPreenchido(tester);
+
+        await tester.tap(botao('Gerar sugestões'));
+        await tester.pumpAndSettle();
+        expect(find.text('Revisar sugestões (3)'), findsOneWidget);
+        expect(corposDe(gerarIa), hasLength(2));
+        expect(corposDe(lote), isEmpty);
+      });
+    }
+
+    testWidgets('a Conta aberta daqui deixa sair', (tester) async {
+      await abrirGerarIa(tester, {
+        gerarIa: (_) => json(503, {'mensagem': semChave}),
+      });
+      await preencher(tester);
+      await tester.tap(botao('Gerar sugestões'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(abrirConta);
+      await tester.tap(abrirConta);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Sair'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TelaLogin), findsOneWidget);
+      expect(find.byType(TelaGerarIa), findsNothing);
+    });
+
+    testWidgets('503 sem a mensagem do servidor (um proxy) não é sobre a '
+        'chave: texto do app, sem "Abrir Conta"', (tester) async {
+      await abrirGerarIa(tester, {
+        gerarIa: (_) => http.Response('<html>Service Unavailable</html>', 503),
+      });
+      await preencher(tester);
+
+      await tester.tap(botao('Gerar sugestões'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'A geração por IA não está disponível no momento. Tente mais tarde '
+          'ou crie o cartão manualmente.',
+        ),
+        findsOneWidget,
+      );
+      expect(abrirConta, findsNothing);
+    });
+
+    testWidgets('"Abrir Conta" some quando a próxima geração dá outro erro', (
+      tester,
+    ) async {
+      var tentativas = 0;
+      await abrirGerarIa(tester, {
+        gerarIa: (_) => tentativas++ == 0
+            ? json(422, {'mensagem': recusada})
+            : json(502, {'mensagem': 'Mensagem do servidor.'}),
+      });
+      await preencher(tester);
+
+      await tester.tap(botao('Gerar sugestões'));
+      await tester.pumpAndSettle();
+      expect(abrirConta, findsOneWidget);
+
+      await tester.ensureVisible(botao('Gerar sugestões'));
+      await tester.tap(botao('Gerar sugestões'));
+      await tester.pumpAndSettle();
+      expect(corposDe(gerarIa), hasLength(2));
+      expect(find.text(recusada), findsNothing);
+      expect(abrirConta, findsNothing);
+      expect(
+        find.text(
+          'A IA não conseguiu gerar os cartões desta vez. Tente de novo.',
+        ),
+        findsOneWidget,
+      );
+    });
+  });
 
   testWidgets('sem conexão, mostra o erro de rede; tentar de novo gera e '
       'limpa o erro', (tester) async {
@@ -855,6 +965,7 @@ void main() {
             ),
             materiaId: 'm1',
             nomeDaMateria: 'Redes',
+            abrirConta: () async {},
             escolherPdf: escolherPdf ?? escolherAula,
           ),
         ),

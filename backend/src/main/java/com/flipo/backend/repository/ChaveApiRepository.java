@@ -13,4 +13,6 @@ public interface ChaveApiRepository extends JpaRepository<ChaveApi, UUID> {
 	List<ChaveApi> findByUsuarioId(UUID usuarioId);
 
 	Optional<ChaveApi> findByUsuarioIdAndProvedor(UUID usuarioId, String provedor);
+
+	Optional<ChaveApi> findByIdAndUsuarioId(UUID id, UUID usuarioId);
 }

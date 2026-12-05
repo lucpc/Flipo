@@ -27,7 +27,8 @@ import java.util.List;
  * cliente pronto, sem guardar a chave: quem tem a chave monta o cliente com
  * {@link #cliente(String)}. É também o ponto de reuso para o BYOK (chave por usuário).
  *
- * <p>Em falha lança {@link FalhaNoGeradorAnthropicException}, com mensagem fixa (status HTTP, tipo
+ * <p>Chave recusada (HTTP 401, 402 ou 403) lança {@link ChaveRecusadaPeloProvedorException}. Nas
+ * outras falhas lança {@link FalhaNoGeradorAnthropicException}, com mensagem fixa (status HTTP, tipo
  * de erro ou motivo de parada) e sem a exceção do SDK como causa: a mensagem do SDK traz o corpo da
  * resposta da API, que não controlamos.
  */
@@ -120,6 +121,13 @@ public class GeradorAnthropic implements GeradorDeCartoes, AutoCloseable {
 		try {
 			resposta = cliente.messages().create(params);
 		} catch (AnthropicServiceException e) {
+			if (e.statusCode() == 401 || e.statusCode() == 402 || e.statusCode() == 403) {
+				// authentication_error, billing_error ou permission_error: o problema é a chave, não a
+				// chamada. Saldo esgotado vem como 400 invalid_request_error e cai na falha genérica.
+				String mensagem = "A API da Anthropic recusou a chave: HTTP " + e.statusCode();
+				log.warn(mensagem);
+				throw new ChaveRecusadaPeloProvedorException(mensagem);
+			}
 			throw new FalhaNoGeradorAnthropicException("A API da Anthropic respondeu HTTP " + e.statusCode()
 					+ e.errorType().map(tipo -> " (" + tipo + ")").orElse(""));
 		} catch (AnthropicIoException e) {

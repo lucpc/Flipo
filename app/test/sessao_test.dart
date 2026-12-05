@@ -35,6 +35,7 @@ void main() {
       '/api/usuarios/me': () =>
           json(200, {'id': 'u1', 'nome': 'Ana', 'email': 'ana@exemplo.com'}),
       '/api/materias': () => json(200, []),
+      '/api/usuarios/me/chaves': () => json(200, []),
       ...respostas,
     };
     await tester.pumpWidget(

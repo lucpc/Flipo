@@ -22,6 +22,7 @@ class TelaEstudo extends StatefulWidget {
     required this.materia,
     this.topicos = const [],
     this.topico,
+    required this.abrirConta,
   });
 
   final ApiClient api;
@@ -32,6 +33,9 @@ class TelaEstudo extends StatefulWidget {
 
   /// O tópico da sessão; null na sessão da matéria toda.
   final Topico? topico;
+
+  /// Abre a Conta por cima: segue para o Adicionar cartão da sessão vazia.
+  final Future<void> Function() abrirConta;
 
   @override
   State<TelaEstudo> createState() => _TelaEstudoState();
@@ -81,6 +85,7 @@ class _TelaEstudoState extends State<TelaEstudo> {
           nomeDaMateria: widget.materia.nome,
           topicos: widget.topicos,
           topicoId: widget.topico?.id,
+          abrirConta: widget.abrirConta,
         ),
       ),
     );

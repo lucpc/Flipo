@@ -58,7 +58,8 @@ class _PdfGrandeDemais implements Exception {
 /// cartão por aceite) o que o usuário aceitar, no destino do seletor "Tópico" (só com tópicos na
 /// matéria). Quando a Revisão termina, fecha devolvendo o fim dela para a tela da matéria; se o
 /// usuário volta dela sem salvar, encontra este formulário como o deixou. Sair com texto no campo
-/// pede confirmação, porque o texto se perde.
+/// pede confirmação, porque o texto se perde. Quando falta a chave de IA, ou a Anthropic recusa a
+/// do usuário, oferece abrir a Conta; ao voltar dela, o formulário está como foi deixado.
 class TelaGerarIa extends StatefulWidget {
   const TelaGerarIa({
     super.key,
@@ -67,6 +68,7 @@ class TelaGerarIa extends StatefulWidget {
     required this.nomeDaMateria,
     this.topicos = const [],
     this.topicoId,
+    required this.abrirConta,
     this.escolherPdf = _escolherPdfDoAparelho,
   });
 
@@ -81,6 +83,9 @@ class TelaGerarIa extends StatefulWidget {
 
   /// O destino que já vem escolhido: o tópico de onde o usuário veio, ou null se veio da matéria.
   final String? topicoId;
+
+  /// Abre a Conta por cima, para configurar a chave de IA.
+  final Future<void> Function() abrirConta;
 
   /// Abre o seletor de PDF. Os testes passam o seu, para não depender do plugin.
   final Future<PdfEscolhido?> Function() escolherPdf;
@@ -97,6 +102,8 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
   late String? _topicoId = widget.topicoId;
   bool _gerando = false;
   String? _erro;
+  // O [_erro] é sobre a chave de IA, e a tela oferece abrir a Conta.
+  bool _erroDaChave = false;
   bool _lendoPdf = false;
   String? _erroDoPdf;
   // O último PDF cujo texto foi para o campo.
@@ -163,6 +170,7 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
     setState(() {
       _gerando = true;
       _erro = null;
+      _erroDaChave = false;
     });
 
     final List<PerguntaEResposta> sugestoes;
@@ -179,6 +187,7 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
       setState(() {
         _gerando = false;
         _erro = _textoDoErro(e);
+        _erroDaChave = _eDaChave(e);
       });
       return;
     }
@@ -334,7 +343,22 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
     Navigator.of(context).pop();
   }
 
+  /// Falta a chave de IA (503) ou a Anthropic recusou a do usuário (422). A mensagem do servidor diz
+  /// o que fazer na Conta (docs/03-contrato-api.md). Um 503 sem ela vem de outro lugar (um proxy),
+  /// e não é sobre a chave.
+  static bool _eDaChave(Object erro) => switch (erro) {
+    ApiException(status: 422) => true,
+    ApiException(status: 503, doServidor: true, :final mensagem) =>
+      mensagem.trim().isNotEmpty,
+    _ => false,
+  };
+
   String _textoDoErro(Object erro) => switch (erro) {
+    ApiException(:final mensagem, doServidor: true)
+        when _eDaChave(erro) && mensagem.trim().isNotEmpty =>
+      mensagem,
+    ApiException(status: 422) =>
+      'A Anthropic recusou a sua chave. Confira a chave na Conta.',
     // 504: um proxy na frente do backend pode desistir antes dele (a geração leva até ~2 min).
     ApiException(status: 502 || 504) =>
       'A IA não conseguiu gerar os cartões desta vez. Tente de novo.',
@@ -538,6 +562,18 @@ class _TelaGerarIaState extends State<TelaGerarIa> {
                 setState(() => _nivel = nivel.single),
           ),
           MensagemDeErro(_erro),
+          if (_erroDaChave)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: widget.abrirConta,
+                  icon: const Icon(Icons.key_outlined),
+                  label: const Text('Abrir Conta'),
+                ),
+              ),
+            ),
           const SizedBox(height: 24),
           Text(
             'Você revisa cada sugestão antes de salvar.',

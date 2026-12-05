@@ -166,7 +166,9 @@ Body: { "texto": "...", "quantidade": 10, "nivel": "definicao" }
 404 → matéria inexistente ou de outro usuário
 502 → { "mensagem" } o gerador falhou ou devolveu sugestões inutilizáveis (lista vazia, pergunta
 //     ou resposta em branco). Mensagem genérica, sem detalhe do provedor; dá para tentar de novo.
-503 → { "mensagem" } o servidor não tem geração por IA configurada
+422 → { "mensagem" } o provedor recusou a chave do próprio usuário (BYOK); conferir na Conta
+503 → { "mensagem" } nem o usuário nem o servidor têm chave de IA: a mensagem pede para
+//     configurar a chave na Conta
 
 POST /api/materias/{materiaId}/cartoes/lote
 Body: { "topicoId", "cartoes": [{ "pergunta", "resposta" }] }
@@ -240,13 +242,31 @@ cliente nunca escolhe a origem, e uma Revisão nunca mistura as duas.
 ```
 GET /api/usuarios/me/chaves
 200 → [{ "id", "provedor" }]
-// nunca devolve a chave em si, só o provedor configurado
+// nunca devolve a chave em si, nem parte dela, só o provedor configurado
 
 POST /api/usuarios/me/chaves
-Body: { "provedor", "chave" }
+Body: { "provedor": "anthropic", "chave": "sk-ant-..." }
 201 → { "id", "provedor" }
-// a chave é criptografada antes de persistir
+// provedor: por ora só "anthropic" (o único gerador que existe). Outros entram junto com o
+// gerador deles, sem mudar este contrato.
+// chave: obrigatória, sem espaços nas pontas (o servidor tira), no máximo 500 caracteres.
+// Antes de gravar, o servidor testa a chave numa chamada gratuita ao provedor (listar modelos).
+// Já havendo chave do mesmo provedor, a nova substitui a anterior (uma por provedor).
+// A chave é criptografada antes de persistir e nunca aparece em log nem em resposta.
+400 → { "mensagem" } provedor ausente ou não suportado, chave em branco ou longa demais
+422 → { "mensagem": "A Anthropic recusou esta chave." } nada é gravado
+502 → { "mensagem" } não deu para falar com o provedor para testar a chave; nada é gravado
+503 → { "mensagem" } o servidor não tem o segredo de criptografia configurado (sem BYOK)
 
 DELETE /api/usuarios/me/chaves/{id}
 204
+404 → chave inexistente ou de outro usuário
 ```
+
+**Qual chave o `gerar-ia` usa:** a do próprio usuário, se ele configurou uma; senão, a do
+servidor (`ANTHROPIC_API_KEY`), se houver; senão, 503 pedindo para configurar a chave na Conta.
+Se o provedor recusar a chave do usuário na hora de gerar (ex: revogada), o `gerar-ia`
+responde 422 dizendo para conferir a chave na Conta; não cai para a chave do servidor. "Recusar"
+é o provedor responder 401, 402 ou 403. Conta sem crédito a Anthropic costuma responder com 400,
+que não dá para distinguir de outros erros sem depender do texto da mensagem: nesse caso o
+`gerar-ia` responde o 502 genérico.
