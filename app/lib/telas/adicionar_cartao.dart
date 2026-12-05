@@ -18,6 +18,7 @@ class TelaAdicionarCartao extends StatelessWidget {
     required this.nomeDaMateria,
     this.topicos = const [],
     this.topicoId,
+    required this.abrirConta,
   });
 
   final ApiClient api;
@@ -31,6 +32,9 @@ class TelaAdicionarCartao extends StatelessWidget {
 
   /// O destino que já vem escolhido: o tópico de onde o usuário veio, ou null se veio da matéria.
   final String? topicoId;
+
+  /// Abre a Conta por cima, para o Gerar com IA oferecer quando falta a chave de IA.
+  final Future<void> Function() abrirConta;
 
   /// Abre o caminho [tela] e, se ela devolver o fim da Revisão, fecha com o aviso dele.
   Future<void> _abrir(BuildContext context, Widget tela) async {
@@ -86,6 +90,7 @@ class TelaAdicionarCartao extends StatelessWidget {
                     nomeDaMateria: nomeDaMateria,
                     topicos: topicos,
                     topicoId: topicoId,
+                    abrirConta: abrirConta,
                   ),
                 ),
               ),

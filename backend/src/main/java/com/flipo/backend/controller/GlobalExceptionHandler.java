@@ -1,9 +1,14 @@
 package com.flipo.backend.controller;
 
 import com.flipo.backend.dto.ErrorResponse;
+import com.flipo.backend.service.ByokDesligadoException;
+import com.flipo.backend.service.ChaveDoUsuarioRecusadaException;
+import com.flipo.backend.service.ChaveInvalidaException;
+import com.flipo.backend.service.ChaveRecusadaException;
 import com.flipo.backend.service.CredenciaisInvalidasException;
 import com.flipo.backend.service.EmailJaCadastradoException;
 import com.flipo.backend.service.ExtracaoOcupadaException;
+import com.flipo.backend.service.FalhaAoTestarChaveException;
 import com.flipo.backend.service.FalhaNaGeracaoException;
 import com.flipo.backend.service.GeracaoIndisponivelException;
 import com.flipo.backend.service.PdfInvalidoException;
@@ -58,6 +63,31 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(FalhaNaGeracaoException.class)
 	public ResponseEntity<ErrorResponse> handleFalhaNaGeracao(FalhaNaGeracaoException e) {
 		return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ErrorResponse(e.getMessage()));
+	}
+
+	@ExceptionHandler(ChaveDoUsuarioRecusadaException.class)
+	public ResponseEntity<ErrorResponse> handleChaveDoUsuarioRecusada(ChaveDoUsuarioRecusadaException e) {
+		return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(new ErrorResponse(e.getMessage()));
+	}
+
+	@ExceptionHandler(ChaveInvalidaException.class)
+	public ResponseEntity<ErrorResponse> handleChaveInvalida(ChaveInvalidaException e) {
+		return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
+	}
+
+	@ExceptionHandler(ChaveRecusadaException.class)
+	public ResponseEntity<ErrorResponse> handleChaveRecusada(ChaveRecusadaException e) {
+		return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(new ErrorResponse(e.getMessage()));
+	}
+
+	@ExceptionHandler(FalhaAoTestarChaveException.class)
+	public ResponseEntity<ErrorResponse> handleFalhaAoTestarChave(FalhaAoTestarChaveException e) {
+		return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ErrorResponse(e.getMessage()));
+	}
+
+	@ExceptionHandler(ByokDesligadoException.class)
+	public ResponseEntity<ErrorResponse> handleByokDesligado(ByokDesligadoException e) {
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ErrorResponse(e.getMessage()));
 	}
 
 	@ExceptionHandler(PdfInvalidoException.class)

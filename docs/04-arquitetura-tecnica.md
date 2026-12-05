@@ -58,7 +58,8 @@ implementação de "fase de produção" separada a escrever depois.
 
 | Variável | Obrigatória | Padrão | Efeito |
 |---|---|---|---|
-| `ANTHROPIC_API_KEY` | sim, para ligar | vazia | Com valor, o `GeradorAnthropic` é registrado. Vazia ou ausente, não há gerador e o `gerar-ia` responde 503 |
+| `ANTHROPIC_API_KEY` | não | vazia | Chave do servidor (cota padrão). Vazia ou ausente, só gera quem configurou a própria chave (BYOK); quem não configurou recebe 503 no `gerar-ia` |
+| `FLIPO_CHAVES_SEGREDO` | sim, para BYOK | vazia | Segredo de 32 bytes em Base64 que criptografa as chaves dos usuários (AES-256-GCM). Vazio, o BYOK fica desligado: `POST /usuarios/me/chaves` responde 503. Trocar ou perder o segredo torna ilegíveis as chaves já gravadas: elas passam a ser tratadas como ausentes e o usuário precisa configurar de novo |
 | `ANTHROPIC_MODEL` | não | `claude-haiku-5-5` | Id do modelo usado na geração |
 
 As variáveis alimentam `flipo.ia.anthropic.api-key` e `flipo.ia.anthropic.modelo`
@@ -97,7 +98,9 @@ que cada usuário configure sua própria chave de API (tabela `ChaveApi`, ver
 daquele usuário; caso contrário, cai para a cota padrão (Anthropic/Gemini em camada barata, ou o
 gerador de baixo custo da fase de redução de custo, se essa fase já tiver sido adotada).
 
-Chaves nunca são armazenadas em texto puro — sempre criptografadas antes de persistir, e nunca
+Por ora o único provedor é a Anthropic. Chaves nunca são armazenadas em texto puro: são
+criptografadas com AES-256-GCM (IV aleatório por chave, segredo em `FLIPO_CHAVES_SEGREDO`, fora do
+banco) antes de persistir, testadas no provedor antes de gravar, nunca aparecem em log e nunca são
 retornadas pela API (ver contrato em `03-contrato-api.md`, endpoint `GET /usuarios/me/chaves`
 devolve só o provedor, nunca a chave).
 
@@ -157,8 +160,9 @@ filho têm 45 s e 60 s, contra os 10 s e 15 s do padrão. O backend redeploya s�
 (`buildFilter`).
 
 Variáveis do serviço no Render: `SPRING_DATASOURCE_URL` (`jdbc:postgresql://<host>/<banco>?sslmode=require`),
-`SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `ANTHROPIC_API_KEY` e `JWT_SECRET` (gerado
-pelo Render), além de `CORS_ALLOWED_ORIGIN_PATTERNS=https://lucpc.github.io`. O build web lê o endereço
+`SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `ANTHROPIC_API_KEY`, e `JWT_SECRET` e
+`FLIPO_CHAVES_SEGREDO` (gerados pelo Render; o segundo nunca pode ser regenerado, ou as chaves de IA
+dos usuários ficam ilegíveis), além de `CORS_ALLOWED_ORIGIN_PATTERNS=https://lucpc.github.io`. O build web lê o endereço
 do backend da variável de repositório `API_URL` do GitHub, e o GitHub Pages precisa estar com a
 origem "GitHub Actions" (Settings > Pages). O backend não limita o uso da IA por
 usuário (Épico 7): com a chave do servidor exposta num endereço público, o limite de gastos fica no

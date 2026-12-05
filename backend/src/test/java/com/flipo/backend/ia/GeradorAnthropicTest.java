@@ -212,6 +212,23 @@ class GeradorAnthropicTest {
 	}
 
 	@Test
+	void chaveRecusadaPorAutenticacaoCobrancaOuPermissaoLancaExcecaoPropria() {
+		for (int status : new int[] {401, 402, 403}) {
+			statusDaResposta = status;
+			corpoDaResposta = """
+					{"type": "error", "error": {"type": "authentication_error", "message": "%s %s"}}"""
+					.formatted(CHAVE, TEXTO);
+
+			assertThatThrownBy(() -> gerador.gerar(TEXTO, 2, NivelCartao.DEFINICAO))
+					.as("HTTP %d", status)
+					.isInstanceOf(ChaveRecusadaPeloProvedorException.class)
+					.hasMessageContaining(String.valueOf(status))
+					.hasNoCause()
+					.message().doesNotContain(CHAVE).doesNotContain(TEXTO);
+		}
+	}
+
+	@Test
 	void falhaDeConexaoLancaExcecao() {
 		servidor.stop(0);
 

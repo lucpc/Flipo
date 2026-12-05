@@ -11,8 +11,9 @@ import org.springframework.util.StringUtils;
 
 /**
  * Registra o {@link GeradorAnthropic} só quando {@code flipo.ia.anthropic.api-key} (variável de
- * ambiente {@code ANTHROPIC_API_KEY}) tem valor. Sem chave, não há {@link GeradorDeCartoes} e o
- * {@code gerar-ia} responde 503.
+ * ambiente {@code ANTHROPIC_API_KEY}) tem valor. Sem chave, não há {@link GeradorDeCartoes} do
+ * servidor: só gera quem configurou a própria chave (BYOK), e os outros recebem 503 no
+ * {@code gerar-ia}.
  *
  * <p>Condição própria em vez de {@code @ConditionalOnProperty}, que considera presente uma
  * propriedade vazia (o padrão {@code ${ANTHROPIC_API_KEY:}} sempre a define), e em vez de

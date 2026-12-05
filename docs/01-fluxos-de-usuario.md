@@ -257,8 +257,13 @@ Tela de edição contém:
 Aberta pelo avatar em "Minhas matérias":
 - No topo, só para leitura: o avatar (inicial do nome), o nome e o e-mail da conta, para saber em
   qual conta se está antes de sair ou apagar.
-- **Chave de IA (BYOK)** — configurar ou remover a própria chave de API. A tela só mostra o
-  provedor configurado, nunca a chave. (Épico 6, ainda não implementado.)
+- **Chave de IA** — "Chave da Anthropic: configurada" com "Remover", ou "Usar minha chave" para
+  configurar. A tela só mostra o provedor configurado, nunca a chave. Configurar abre um diálogo
+  com o campo da chave (oculto, como senha), uma linha dizendo onde criar a chave
+  (console.anthropic.com) e que os cartões gerados passam a ser cobrados na conta dela; ao salvar,
+  o servidor testa a chave, e uma chave recusada mostra o erro no campo sem gravar. Remover pede
+  confirmação. Sem chave própria, a geração usa a chave do servidor, quando ele tem uma; quando
+  não tem, "Gerar com IA" avisa que é preciso configurar a chave na Conta e oferece abrir a Conta.
 - **Sair**.
 - **Apagar conta** — link discreto, na cor de erro e separado das demais ações. Apaga a conta e
   todos os dados do usuário (matérias, tópicos, cartões, chaves). Exigência das lojas de

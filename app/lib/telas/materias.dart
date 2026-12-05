@@ -88,6 +88,20 @@ class _TelaMinhasMateriasState extends State<TelaMinhasMaterias> {
     _carregar();
   }
 
+  TelaConta _conta({List<Materia>? materias}) => TelaConta(
+    api: widget.api,
+    usuario: _usuario,
+    materias: materias,
+    aoSair: widget.aoSair,
+    aoApagarConta: widget.aoApagarConta,
+  );
+
+  /// A Conta aberta de dentro de uma matéria (o Gerar com IA, quando falta a chave de IA), por cima
+  /// de onde o usuário está. Sem as matérias daqui, que podem estar velhas: a Conta as busca.
+  Future<void> _abrirContaPorCima() => Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute(builder: (_) => _conta()));
+
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
@@ -125,13 +139,7 @@ class _TelaMinhasMateriasState extends State<TelaMinhasMaterias> {
                         context,
                         widget.api,
                         // O que já carregou aqui vai junto, para a Conta não buscar de novo.
-                        TelaConta(
-                          api: widget.api,
-                          usuario: usuario,
-                          materias: _materias,
-                          aoSair: widget.aoSair,
-                          aoApagarConta: widget.aoApagarConta,
-                        ),
+                        _conta(materias: _materias),
                         (_) => _carregar(),
                       ),
                       icon: AvatarDaConta(usuario?.nome),
@@ -188,7 +196,11 @@ class _TelaMinhasMateriasState extends State<TelaMinhasMaterias> {
               aoTocar: () => _abrirEVoltar(
                 context,
                 widget.api,
-                TelaMateria(api: widget.api, materia: materia),
+                TelaMateria(
+                  api: widget.api,
+                  materia: materia,
+                  abrirConta: _abrirContaPorCima,
+                ),
                 (_) => _carregar(),
               ),
             ),
@@ -317,10 +329,18 @@ class _DialogoNomeState<T> extends State<_DialogoNome<T>> {
 /// que fecha pode devolver um aviso para o topo (ex.: `Navigator.pop(context, '8 cartões salvos
 /// em Estudar cartões')`). Sem tópicos, a tela é a de antes, só com o link "Novo tópico".
 class TelaMateria extends StatefulWidget {
-  const TelaMateria({super.key, required this.api, required this.materia});
+  const TelaMateria({
+    super.key,
+    required this.api,
+    required this.materia,
+    required this.abrirConta,
+  });
 
   final ApiClient api;
   final Materia materia;
+
+  /// Abre a Conta por cima: segue até o Gerar com IA, que a oferece quando falta a chave de IA.
+  final Future<void> Function() abrirConta;
 
   @override
   State<TelaMateria> createState() => _TelaMateriaState();
@@ -537,6 +557,7 @@ class _TelaMateriaState extends State<TelaMateria> {
                                 api: widget.api,
                                 materia: _materia,
                                 topicos: topicos,
+                                abrirConta: widget.abrirConta,
                               ),
                             ),
                           ),
@@ -582,6 +603,7 @@ class _TelaMateriaState extends State<TelaMateria> {
                       materiaId: _materia.id,
                       nomeDaMateria: _materia.nome,
                       topicos: topicos,
+                      abrirConta: widget.abrirConta,
                     ),
                   ),
                   icon: const Icon(Icons.add),
@@ -620,6 +642,7 @@ class _TelaMateriaState extends State<TelaMateria> {
               materia: _materia,
               topico: topico,
               topicos: topicos,
+              abrirConta: widget.abrirConta,
             ),
           ),
         ),
@@ -646,6 +669,7 @@ class TelaTopico extends StatefulWidget {
     required this.materia,
     required this.topico,
     required this.topicos,
+    required this.abrirConta,
   });
 
   final ApiClient api;
@@ -654,6 +678,9 @@ class TelaTopico extends StatefulWidget {
 
   /// Todos os tópicos da matéria, para o seletor de destino e o da edição.
   final List<Topico> topicos;
+
+  /// Abre a Conta por cima, como na tela da matéria.
+  final Future<void> Function() abrirConta;
 
   @override
   State<TelaTopico> createState() => _TelaTopicoState();
@@ -849,6 +876,7 @@ class _TelaTopicoState extends State<TelaTopico> {
                                 materia: widget.materia,
                                 topicos: _topicos,
                                 topico: _topico,
+                                abrirConta: widget.abrirConta,
                               ),
                             ),
                           ),
@@ -865,6 +893,7 @@ class _TelaTopicoState extends State<TelaTopico> {
                       nomeDaMateria: widget.materia.nome,
                       topicos: _topicos,
                       topicoId: _topico.id,
+                      abrirConta: widget.abrirConta,
                     ),
                   ),
                   icon: const Icon(Icons.add),
