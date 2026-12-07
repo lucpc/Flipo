@@ -573,6 +573,65 @@ void main() {
     expect(find.text('2 ativos'), findsOneWidget);
   });
 
+  testWidgets('aceite sem resposta do servidor: no prazo, o cartão volta a '
+      'pendente com o aviso de conferir, e voltar deixa de estar travado', (
+    tester,
+  ) async {
+    // A conexão caiu sem fechar o socket: o lote nunca responde.
+    await abrirGerarIa(tester, {
+      gerarIa: sugestoes,
+      lote: (_) => Completer<http.Response>().future,
+    });
+    await preencher(tester);
+    await tester.tap(botao('Gerar sugestões'));
+    await tester.pumpAndSettle();
+
+    final aceitar = find.descendant(
+      of: find.ancestor(
+        of: find.text('Pergunta 1'),
+        matching: find.byType(Card),
+      ),
+      matching: find.ancestor(
+        of: find.text('Aceitar'),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+    );
+    await tester.tap(aceitar);
+    await tester.pump();
+    expect(corposDe(lote), hasLength(1));
+    expect(habilitado(tester, aceitar), isFalse);
+
+    // Com a gravação no ar, voltar não faz nada.
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    const mensagem =
+        'O servidor demorou para responder. Confira se a alteração foi salva '
+        'antes de tentar de novo.';
+    await tester.pump(
+      const Duration(seconds: 90) - const Duration(milliseconds: 1),
+    );
+    expect(find.text(mensagem), findsNothing);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+
+    expect(find.text(mensagem), findsOneWidget);
+    expect(find.text('3 pendentes'), findsOneWidget);
+    expect(habilitado(tester, aceitar), isTrue);
+    expect(corposDe(lote), hasLength(1));
+
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('3 sugestões pendentes não serão salvas.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Sair'));
+    await tester.pumpAndSettle();
+    esperarFormularioPreenchido(tester);
+  });
+
   testWidgets('"Restaurar descartados" devolve as sugestões descartadas sem '
       'nenhuma requisição', (tester) async {
     await abrirGerarIa(tester, {gerarIa: sugestoes});

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -22,6 +23,19 @@ class ApiException implements Exception {
 
   @override
   String toString() => 'ApiException($status): $mensagem';
+}
+
+/// A resposta não chegou no prazo da chamada, e a requisição foi abortada
+/// (docs/04-arquitetura-tecnica.md, "Tempo limite das requisições no app").
+class TempoEsgotadoException implements Exception {
+  TempoEsgotadoException({required this.podeDuplicar});
+
+  /// Repetir a chamada pode duplicar algo: ela grava, e o servidor pode ter gravado mesmo sem a
+  /// resposta chegar. Falso numa chamada que não grava ou que, repetida, não tem efeito novo.
+  final bool podeDuplicar;
+
+  @override
+  String toString() => 'TempoEsgotadoException(podeDuplicar: $podeDuplicar)';
 }
 
 class Materia {
@@ -155,6 +169,13 @@ class ApiClient {
 
   static const _chaveToken = 'flipo_token';
 
+  // Prazos das requisições (docs/04-arquitetura-tecnica.md, "Tempo limite das requisições no
+  // app"): o padrão, que dá tempo de o Render gratuito acordar (~1 min), o do `gerar-ia` (~2 min no
+  // pior caso do servidor) e o do envio e extração do PDF.
+  static const _prazoPadrao = Duration(seconds: 90);
+  static const _prazoDaGeracao = Duration(seconds: 150);
+  static const _prazoDoPdf = Duration(seconds: 150);
+
   final http.Client _http;
   final FlutterSecureStorage _armazenamento;
   final String baseUrl;
@@ -175,6 +196,7 @@ class ApiClient {
               'POST',
               '/api/auth/login',
               corpo: {'email': email, 'senha': senha},
+              podeDuplicar: false,
             )
             as Map<String, dynamic>;
     await salvarToken(corpo['token'] as String);
@@ -186,25 +208,33 @@ class ApiClient {
       'POST',
       '/api/auth/registro',
       corpo: {'nome': nome, 'email': email, 'senha': senha},
+      podeDuplicar: false,
     );
   }
 
   /// O usuário dono do token salvo.
   Future<Usuario> buscarUsuarioAtual() async => Usuario.fromJson(
-    await _requisitar('GET', '/api/usuarios/me') as Map<String, dynamic>,
+    await _requisitar('GET', '/api/usuarios/me', podeDuplicar: false)
+        as Map<String, dynamic>,
   );
 
   /// Apaga a conta e todos os dados dela. A [senha] atual confirma o pedido: errada, vem um 403
   /// ("Senha incorreta."), que não expira a sessão. Não apaga o token salvo: isso fica com quem
   /// chamou, como no "Sair".
   Future<void> apagarConta(String senha) async {
-    await _requisitar('DELETE', '/api/usuarios/me', corpo: {'senha': senha});
+    await _requisitar(
+      'DELETE',
+      '/api/usuarios/me',
+      corpo: {'senha': senha},
+      podeDuplicar: true,
+    );
   }
 
   /// As chaves de IA do usuário: só o id e o provedor de cada uma.
   Future<List<ChaveDeIa>> listarChaves() async {
     final corpo =
-        await _requisitar('GET', '/api/usuarios/me/chaves') as List<dynamic>;
+        await _requisitar('GET', '/api/usuarios/me/chaves', podeDuplicar: false)
+            as List<dynamic>;
     return corpo
         .map((json) => ChaveDeIa.fromJson(json as Map<String, dynamic>))
         .toList();
@@ -218,6 +248,7 @@ class ApiClient {
           'POST',
           '/api/usuarios/me/chaves',
           corpo: {'provedor': 'anthropic', 'chave': chave},
+          podeDuplicar: false,
         )
         as Map<String, dynamic>,
   );
@@ -227,18 +258,26 @@ class ApiClient {
     await _requisitar(
       'DELETE',
       '/api/usuarios/me/chaves/${Uri.encodeComponent(id)}',
+      podeDuplicar: true,
     );
   }
 
   Future<List<Materia>> listarMaterias() async {
-    final corpo = await _requisitar('GET', '/api/materias') as List<dynamic>;
+    final corpo =
+        await _requisitar('GET', '/api/materias', podeDuplicar: false)
+            as List<dynamic>;
     return corpo
         .map((json) => Materia.fromJson(json as Map<String, dynamic>))
         .toList();
   }
 
   Future<Materia> criarMateria(String nome) async => Materia.fromJson(
-    await _requisitar('POST', '/api/materias', corpo: {'nome': nome})
+    await _requisitar(
+          'POST',
+          '/api/materias',
+          corpo: {'nome': nome},
+          podeDuplicar: true,
+        )
         as Map<String, dynamic>,
   );
 
@@ -249,13 +288,18 @@ class ApiClient {
               'PATCH',
               '/api/materias/${Uri.encodeComponent(id)}',
               corpo: {'nome': nome},
+              podeDuplicar: true,
             )
             as Map<String, dynamic>,
       );
 
   /// Apaga a matéria e, com ela, todos os seus cartões.
   Future<void> apagarMateria(String id) async {
-    await _requisitar('DELETE', '/api/materias/${Uri.encodeComponent(id)}');
+    await _requisitar(
+      'DELETE',
+      '/api/materias/${Uri.encodeComponent(id)}',
+      podeDuplicar: true,
+    );
   }
 
   /// Os tópicos da matéria, em ordem de criação, com os totais de cada um.
@@ -264,6 +308,7 @@ class ApiClient {
         await _requisitar(
               'GET',
               '/api/materias/${Uri.encodeComponent(materiaId)}/topicos',
+              podeDuplicar: false,
             )
             as List<dynamic>;
     return corpo
@@ -277,6 +322,7 @@ class ApiClient {
               'POST',
               '/api/materias/${Uri.encodeComponent(materiaId)}/topicos',
               corpo: {'nome': nome},
+              podeDuplicar: true,
             )
             as Map<String, dynamic>,
       );
@@ -288,13 +334,18 @@ class ApiClient {
               'PATCH',
               '/api/topicos/${Uri.encodeComponent(id)}',
               corpo: {'nome': nome},
+              podeDuplicar: true,
             )
             as Map<String, dynamic>,
       );
 
   /// Apaga só o tópico: os cartões dele voltam para a matéria. Nenhum cartão é apagado.
   Future<void> apagarTopico(String id) async {
-    await _requisitar('DELETE', '/api/topicos/${Uri.encodeComponent(id)}');
+    await _requisitar(
+      'DELETE',
+      '/api/topicos/${Uri.encodeComponent(id)}',
+      podeDuplicar: true,
+    );
   }
 
   /// Cria um cartão manual, ativo, na matéria ou, com [topicoId], num tópico dela.
@@ -312,6 +363,7 @@ class ApiClient {
             'resposta': resposta,
             'topicoId': ?topicoId,
           },
+          podeDuplicar: true,
         )
         as Map<String, dynamic>,
   );
@@ -334,6 +386,8 @@ class ApiClient {
                 'quantidade': quantidade,
                 'nivel': nivel.name,
               },
+              podeDuplicar: false,
+              prazo: _prazoDaGeracao,
             )
             as List<dynamic>;
     return [
@@ -364,6 +418,7 @@ class ApiClient {
                     {'pergunta': c.pergunta, 'resposta': c.resposta},
                 ],
               },
+              podeDuplicar: true,
             )
             as List<dynamic>;
     return corpo
@@ -377,14 +432,21 @@ class ApiClient {
     List<int> bytes,
     String nomeDoArquivo,
   ) async {
-    final requisicao = http.MultipartRequest(
-      'POST',
-      Uri.parse('$baseUrl/api/pdf/extrair-texto'),
-    );
-    requisicao.files.add(
-      http.MultipartFile.fromBytes('arquivo', bytes, filename: nomeDoArquivo),
-    );
-    final corpo = await _enviar(requisicao) as Map<String, dynamic>;
+    http.BaseRequest criar(Future<void> abortar) {
+      final requisicao = http.AbortableMultipartRequest(
+        'POST',
+        Uri.parse('$baseUrl/api/pdf/extrair-texto'),
+        abortTrigger: abortar,
+      );
+      requisicao.files.add(
+        http.MultipartFile.fromBytes('arquivo', bytes, filename: nomeDoArquivo),
+      );
+      return requisicao;
+    }
+
+    final corpo =
+        await _enviar(criar, podeDuplicar: false, prazo: _prazoDoPdf)
+            as Map<String, dynamic>;
     return (
       texto: corpo['texto'] as String,
       paginas: corpo['paginas'] as int,
@@ -407,6 +469,7 @@ class ApiClient {
               'GET',
               '/api/materias/${Uri.encodeComponent(materiaId)}/cartoes'
                   '?arquivado=$arquivados$filtroDoTopico',
+              podeDuplicar: false,
             )
             as List<dynamic>;
     return corpo
@@ -424,6 +487,7 @@ class ApiClient {
           'PATCH',
           '/api/cartoes/${Uri.encodeComponent(id)}',
           corpo: {'pergunta': pergunta, 'resposta': resposta},
+          podeDuplicar: true,
         )
         as Map<String, dynamic>,
   );
@@ -436,6 +500,7 @@ class ApiClient {
               'PATCH',
               '/api/cartoes/${Uri.encodeComponent(id)}/topico',
               corpo: {'topicoId': topicoId},
+              podeDuplicar: true,
             )
             as Map<String, dynamic>,
       );
@@ -446,6 +511,7 @@ class ApiClient {
     await _requisitar(
           'PATCH',
           '/api/cartoes/${Uri.encodeComponent(id)}/arquivar',
+          podeDuplicar: true,
         )
         as Map<String, dynamic>,
   );
@@ -455,39 +521,76 @@ class ApiClient {
     await _requisitar(
           'PATCH',
           '/api/cartoes/${Uri.encodeComponent(id)}/desarquivar',
+          podeDuplicar: true,
         )
         as Map<String, dynamic>,
   );
 
   /// Apaga o cartão de vez.
   Future<void> excluirCartao(String id) async {
-    await _requisitar('DELETE', '/api/cartoes/${Uri.encodeComponent(id)}');
+    await _requisitar(
+      'DELETE',
+      '/api/cartoes/${Uri.encodeComponent(id)}',
+      podeDuplicar: true,
+    );
   }
 
+  /// [podeDuplicar] diz se repetir a chamada pode duplicar algo, o que muda a mensagem quando o
+  /// prazo estoura. Não vale pelo método HTTP: o login e o `gerar-ia` são POSTs que não gravam, e
+  /// criar a conta e salvar a chave gravam, mas repetidos não têm efeito novo.
   Future<Object?> _requisitar(
     String metodo,
     String caminho, {
     Object? corpo,
-  }) async {
-    final requisicao = http.Request(metodo, Uri.parse('$baseUrl$caminho'));
-    if (corpo != null) {
-      requisicao.headers['Content-Type'] = 'application/json';
-      requisicao.body = jsonEncode(corpo);
-    }
-    return _enviar(requisicao);
-  }
+    required bool podeDuplicar,
+    Duration prazo = _prazoPadrao,
+  }) => _enviar(
+    (abortar) {
+      final requisicao = http.AbortableRequest(
+        metodo,
+        Uri.parse('$baseUrl$caminho'),
+        abortTrigger: abortar,
+      );
+      if (corpo != null) {
+        requisicao.headers['Content-Type'] = 'application/json';
+        requisicao.body = jsonEncode(corpo);
+      }
+      return requisicao;
+    },
+    podeDuplicar: podeDuplicar,
+    prazo: prazo,
+  );
 
-  /// Envia com o token salvo e trata a resposta: um 401 expira a sessão, outro status fora de 2xx
-  /// vira [ApiException], e o corpo vem decodificado do JSON.
-  Future<Object?> _enviar(http.BaseRequest requisicao) async {
+  /// Envia a requisição de [criar] com o token salvo e trata a resposta: um 401 expira a sessão,
+  /// outro status fora de 2xx vira [ApiException], e o corpo vem decodificado do JSON. Se a
+  /// resposta, com o corpo todo, não chega em [prazo], a requisição é abortada (o futuro passado a
+  /// [criar] completa) e vem [TempoEsgotadoException]; o que chegar depois é descartado, sem mexer
+  /// na sessão.
+  Future<Object?> _enviar(
+    http.BaseRequest Function(Future<void> abortar) criar, {
+    required bool podeDuplicar,
+    required Duration prazo,
+  }) async {
     final token = await _armazenamento.read(key: _chaveToken);
+    final abortar = Completer<void>();
+    final requisicao = criar(abortar.future);
     if (token != null) {
       requisicao.headers['Authorization'] = 'Bearer $token';
     }
 
-    final resposta = await http.Response.fromStream(
-      await _http.send(requisicao),
-    );
+    final resposta = await _http
+        .send(requisicao)
+        .then(http.Response.fromStream)
+        .timeout(
+          prazo,
+          onTimeout: () {
+            // O client aborta a requisição se puder (o IOClient, só depois de a conexão abrir);
+            // o erro do aborto, ou uma resposta que chegue mesmo assim, fica com o `timeout`, que
+            // a descarta.
+            abortar.complete();
+            throw TempoEsgotadoException(podeDuplicar: podeDuplicar);
+          },
+        );
     final texto = resposta.body;
 
     // Sem token enviado (ex.: login com senha errada) não havia sessão para expirar. Se o token

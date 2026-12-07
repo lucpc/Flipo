@@ -122,6 +122,27 @@ devolve só o provedor, nunca a chave).
   que aceitaria qualquer site hospedado na Vercel. Sem `allowCredentials`, porque o JWT vai no
   cabeçalho.
 
+## Tempo limite das requisições no app
+
+Numa conexão móvel que cai sem fechar o socket, uma requisição sem prazo fica pendurada por
+minutos, e as telas que travam o voltar enquanto salvam deixam o usuário preso. Por isso toda
+requisição do `ApiClient` tem um prazo e, ao estourar, é abortada (o `http` aborta a conexão se
+ela já tiver aberto; de todo jeito, uma resposta atrasada é descartada e não mexe na sessão):
+
+| Chamada | Prazo | Por quê |
+|---|---|---|
+| padrão (todas as outras) | 90 s | as operações são curtas, mas o plano gratuito do Render dorme sem uso e leva ~1 min para acordar (ver Stack): com um prazo menor, a primeira requisição depois de um tempo parado sempre falharia |
+| `gerar-ia` | 150 s | o pior caso no servidor é ~2 min (60 s de timeout + uma retentativa, ver acima) |
+| `pdf/extrair-texto` | 150 s | no Render, até 15 s esperando a vaga de extração + até 60 s de extração, e o resto para enviar até 10 MB numa conexão lenta |
+
+A mensagem depende de repetir a chamada poder duplicar algo. Numa chamada que não grava (leituras,
+login, `gerar-ia`, extrair texto) ou que pode ser repetida sem efeito novo (criar conta: a segunda
+tentativa diz que o e-mail já está cadastrado; salvar a chave de IA: substitui a anterior): "O
+servidor demorou para responder. Tente de novo." Nas demais escritas, o servidor pode ter gravado
+mesmo sem a resposta chegar, e repetir criaria duplicatas (ex: aceitar duas vezes o mesmo cartão na
+revisão): "O servidor demorou para responder. Confira se a alteração foi salva antes de tentar de
+novo."
+
 ## Extração de PDF em processo separado
 
 O `POST /api/pdf/extrair-texto` não lê o PDF no processo do backend. Para cada PDF, o backend abre
